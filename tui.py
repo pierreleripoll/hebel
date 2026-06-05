@@ -218,14 +218,15 @@ def tui_loop(stdscr, state: State, port: str, baud: int, fake: bool = False):
 
         max_y, max_x = stdscr.getmaxyx()
         n = len(KNOB_DEFS)
-        # two-column grid, filled column-major: left column is the first n_rows
-        # knobs, right column the rest. ↑↓ walks the linear index, so it runs down
-        # the left column then continues at the top of the right one.
-        n_rows = (n + 1) // 2
-        sel_row = sel if sel < n_rows else sel - n_rows
+        # three-column grid, filled column-major: each column holds n_rows
+        # consecutive knobs. ↑↓ walks the linear index, so it runs down the
+        # first column then continues at the top of the next one.
+        n_cols = 3
+        n_rows = (n + n_cols - 1) // n_cols
+        sel_row = sel % n_rows
         avail = max(1, max_y - KNOBS_TOP - FOOTER_H)  # grid rows that fit
         top, visible = _scroll(sel_row, top, avail, n_rows)
-        col_w = max(24, max_x // 2)
+        col_w = max(24, max_x // n_cols)
 
         _put(stdscr, 0, 0, "─── theremin wind ──────────────────────────────", max_x)
         _put(stdscr, 1, 0,
@@ -268,9 +269,12 @@ def tui_loop(stdscr, state: State, port: str, baud: int, fake: bool = False):
 
         for vi in range(visible):
             r = top + vi
-            draw_cell(r, 0, col_w)            # left column
-            if r + n_rows < n:
-                draw_cell(r + n_rows, col_w, max_x)  # right column
+            for c in range(n_cols):
+                idx = r + c * n_rows
+                if idx < n:
+                    x = c * col_w
+                    cw = max_x if c == n_cols - 1 else x + col_w
+                    draw_cell(idx, x, cw)
 
         frow = KNOBS_TOP + visible + 1  # footer sits just below the visible knobs
         ksel = KNOB_DEFS[sel]
