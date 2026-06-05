@@ -7,28 +7,28 @@ help:  ## Show this help
 	@awk 'BEGIN{FS=":.*?## "} /^[a-zA-Z_-]+:.*?## /{printf "  %-12s %s\n",$$1,$$2}' $(MAKEFILE_LIST)
 
 run:       ## Launch synth with curses TUI
-	$(PY) theremin_wind.py --dashboard --dmx
+	$(PY) theremin_wind.py --dashboard --dmx --mic
 
 debug:     ## Dump MIDI bytes (no TUI)
-	$(PY) theremin_wind.py --dashboard --dmx --debug
+	$(PY) theremin_wind.py --dashboard --dmx --mic --debug
 
 no-tui:    ## Play without TUI
-	$(PY) theremin_wind.py --dashboard --dmx --no-tui
+	$(PY) theremin_wind.py --dashboard --dmx --mic --no-tui
 
 list:      ## List serial + audio devices
 	$(PY) theremin_wind.py --list
 
 fake:      ## Drive synth from a touchpad
-	$(PY) theremin_wind.py --dashboard --dmx --fake
+	$(PY) theremin_wind.py --dashboard --dmx --mic --fake
 
 fake-grab: ## Touchpad mode with exclusive grab
-	$(PY) theremin_wind.py --dashboard --dmx --fake --grab
+	$(PY) theremin_wind.py --dashboard --dmx --mic --fake --grab
 
 autoplay:  ## Demo mode: synth plays itself, no theremin
-	$(PY) theremin_wind.py --dashboard --dmx --autoplay
+	$(PY) theremin_wind.py --dashboard --dmx --mic --autoplay
 
 maxautoplay: ## Demo mode at full volume, only pitch moves
-	$(PY) theremin_wind.py --dashboard --dmx --maxautoplay
+	$(PY) theremin_wind.py --dashboard --dmx --mic --maxautoplay
 
 dashboard-only: ## Autoplay the dashboard with no audio (silent kiosk signal)
 	$(PY) theremin_wind.py --dashboard --autoplay --mute
