@@ -14,7 +14,7 @@ from config import (
     MIC_DAMPING, MIC_EQ_BANDS, MIC_GAIN, MIC_GATE, MIC_ROOM, MIC_SEND,
     ORGAN_WIND, Q_DRIFT_DEPTH, Q_DRIFT_TAU_S, RELEASE_S,
     REVERB_DAMPING, REVERB_MIX, REVERB_ROOM,
-    STEREO_WIDTH, STORM, STREAM_PITCH_FULL, STREAM_VOL_FULL,
+    STEREO_WIDTH, STORM, STREAM_PITCH_FULL, STREAM_VOL_FULL, WIND_GAIN,
     TREM_DEPTH, TREM_PITCH, TREM_RATE, VOL_CURVE,
 )
 
@@ -56,6 +56,8 @@ class State:
         self.autoplay_on = False  # demo mode: a background thread plays the synth for you
         self.autoplay_max = False  # maxautoplay: autoplay but volume pinned full, only pitch moves
         self.muted = False  # silence the audio output while still driving sound_level (dashboard-only)
+        self.mic_available = False  # set True by --mic; gates the TUI mic toggle
+        self.mic_on = True  # --mic only: when off, the mic block is dropped (no dry add, no reverb, no EQ)
         # solo: isolate one or more audio layers to learn what each knob does.
         # Keys: "low"/"mid"/"high" (the 3 wind bands), "bourdon", "organ". Empty set
         # = everything plays. The audio callback mixes only the soloed components.
@@ -105,6 +107,9 @@ class State:
         self.reverb_mix = REVERB_MIX        # wet/dry blend (0 = off)
         self.reverb_room = REVERB_ROOM      # decay length / room size
         self.reverb_damping = REVERB_DAMPING  # high-freq damping of the tail
+        # master gain on the wind bus only (post-drive/reverb, pre-mic), so the wind
+        # can be balanced against the sung voice without touching the mic level/reverb.
+        self.wind_gain = WIND_GAIN
         # microphone (sung voice), only live with --mic. Added clean (never through the
         # wind's tanh drive), with its OWN reverb instance: same room/damping as the
         # wind but an independent wet level. mic_gain=0 -> reverb-only, for use with the

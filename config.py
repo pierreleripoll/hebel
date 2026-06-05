@@ -210,6 +210,12 @@ REVERB_MIX = 0.25          # wet/dry blend: 0 = dry only (off), 1 = fully wet
 REVERB_ROOM = 0.7          # room size / decay length: 0 = small/tight, 1 = long hall
 REVERB_DAMPING = 0.5       # high-frequency damping in the tail: 0 = bright, 1 = dark
 
+# Master gain on the wind/theremin bus only (after drive + its reverb, BEFORE the
+# sung-voice mic joins), so the wind can be boosted or trimmed relative to the mic
+# without touching the mic's level or its reverb. 1.0 = unity (no change). Above 1
+# the wind clips into the tanh ceiling, so use it to balance, not to overdrive.
+WIND_GAIN = 1.0
+
 # Microphone input (opt-in via --mic): a sung-voice mic enters through the sound
 # card input. The voice is NOT run through the wind's tanh drive (that would distort
 # it) -- it is added clean. It gets its OWN reverb instance (same room/damping as the

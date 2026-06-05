@@ -190,6 +190,7 @@ def main():
     state.autoplay_max = args.maxautoplay
     state.autoplay_on = args.autoplay or args.maxautoplay
     state.muted = args.mute
+    state.mic_available = args.mic
 
     cb = make_audio_callback(state, with_input=args.mic)
 

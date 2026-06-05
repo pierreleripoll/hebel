@@ -207,6 +207,7 @@ def make_audio_callback(state: State, with_input: bool = False):
             note = state.note
             rest_amp, rest_note = state.rest_amp, state.rest_note
             calibrating = state.calibrating
+            autoplay_on = state.autoplay_on
             use_3band = state.use_3band
             use_gust = state.use_gust
             use_fifth = state.use_fifth
@@ -226,11 +227,15 @@ def make_audio_callback(state: State, with_input: bool = False):
             reverb_mix = state.reverb_mix
             reverb_room = state.reverb_room
             reverb_damping = state.reverb_damping
+            wind_gain = state.wind_gain
             mic_gain = state.mic_gain
             mic_send = state.mic_send
             mic_room = state.mic_room
             mic_damping = state.mic_damping
             mic_gate = state.mic_gate
+            mic_on = state.mic_on
+            if mic is not None and not mic_on:
+                mic = None  # toggled off: drop the whole mic block (dry, reverb, EQ)
             mic_eq = state.mic_eq_bands() if mic is not None else None
             muted = state.muted
             solo = set(state.solo)
@@ -262,8 +267,14 @@ def make_audio_callback(state: State, with_input: bool = False):
         # rest, so the idle gate alone never catches this). `calibrating` holds it
         # silent while the rest point is sampled, including the first seconds after
         # launch -- which is what stops the synth blasting on boot.
+        # Autoplay is a legitimate self-player: its loud+low gestures (and pinned-full
+        # maxautoplay) look exactly like the rest corner, and fake_xy never refreshes
+        # `note` so it stays frozen low -- so the rest gate would wrongly silence the
+        # demo. While autoplay drives the synth, skip the rest gate entirely; presence
+        # is kept alive by fake_xy bumping msg_count (the idle gate still applies).
         resting = (
-            rest_amp is not None
+            not autoplay_on
+            and rest_amp is not None
             and ta >= rest_amp - REST_AMP_MARGIN
             and (rest_note is None or note is None or note <= rest_note + REST_NOTE_MARGIN)
         )
@@ -549,6 +560,15 @@ def make_audio_callback(state: State, with_input: bool = False):
             out = sat * (1.0 - reverb_mix) + wet * reverb_mix
         else:
             out = sat
+
+        # Master gain on the wind bus only, BEFORE the sung voice joins, so the wind
+        # can be balanced against the mic without touching the mic level/reverb. >1
+        # pushes the wind into the master ceiling (clipped below once the voice adds,
+        # or here when there's no mic) -- use it to balance, not to overdrive.
+        if wind_gain != 1.0:
+            out = out * wind_gain
+            if voice is None:
+                np.clip(out, -1.0, 1.0, out)
 
         # Voice: its OWN reverb (independent room/damping AND level, mic_room/mic_damping/
         # mic_send) plus an optional dry add (mic_gain; keep 0 to monitor the dry voice

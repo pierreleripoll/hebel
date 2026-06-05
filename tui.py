@@ -90,6 +90,8 @@ KNOB_DEFS = MACROS + [
          "Taille/duree de la reverb : 0 = petite piece, 1 = longue cathedrale"),
     Knob("reverb damp ", "reverb_damping",0.0,   1.0,   0.05, "{:>6.2f}   ",
          "Amortissement des aigus dans la queue : 0 = brillant, 1 = sombre/feutre"),
+    Knob("wind gain   ", "wind_gain",     0.0,   4.0,   0.1,  "{:>6.2f}   ",
+         "Volume global du vent/theremin (n'affecte PAS le micro ni sa reverb) : 1 = unite, >1 amplifie"),
     Knob("mic gain    ", "mic_gain",      0.0,   4.0,   0.1,  "{:>6.2f}   ",
          "Niveau sec du micro dans la sortie : 0 = aucun (monitoring direct SSL), >1 = amplifie"),
     Knob("mic reverb  ", "mic_send",      0.0,   2.0,   0.05, "{:>6.2f}   ",
@@ -203,6 +205,7 @@ def tui_loop(stdscr, state: State, port: str, baud: int, fake: bool = False):
             apl = state.autoplay_on
             aplm = state.autoplay_max
             mut = state.muted
+            mica, micon = state.mic_available, state.mic_on
             solo = set(state.solo)
             dmxa, dmxon = state.dmx_available, state.dmx_on
             cp = state.cur_position
@@ -241,6 +244,8 @@ def tui_loop(stdscr, state: State, port: str, baud: int, fake: bool = False):
             f"third:{THIRD_LABELS[tm]}(t)", tog(org, "organ", "o"), tog(usp, "spatial", "s"),
         ))
         line2 = [tog(apl, "autoplay", "a"), tog(aplm, "max-vol", "A"), tog(mut, "mute", "m")]
+        if mica:
+            line2.append(tog(micon, "mic", "M"))
         if dmxa:
             line2.append(tog(dmxon, "dmx fan", "d"))
         solo_line = "solo: " + "  ".join(
@@ -298,7 +303,7 @@ def tui_loop(stdscr, state: State, port: str, baud: int, fake: bool = False):
         if status_frames > 0:
             _put(stdscr, frow + 5, 0, status, max_x, curses.A_BOLD)
             status_frames -= 1
-        toggles = "3/g/5/t/o/s/a/d" if dmxa else "3/g/5/t/o/s/a"
+        toggles = "3/g/5/t/o/s/a" + ("/M" if mica else "") + ("/d" if dmxa else "")
         _put(stdscr, frow + 6, 0,
              f"↑↓ sel  ←→ adj  {toggles} tog  z/x/v/b/n solo  c calib  w save  q quit",
              max_x)
@@ -348,6 +353,8 @@ def tui_loop(stdscr, state: State, port: str, baud: int, fake: bool = False):
                     state.autoplay_on = True
             elif key == ord("m"):
                 state.muted = not state.muted
+            elif key == ord("M") and state.mic_available:
+                state.mic_on = not state.mic_on
             elif key in SOLO_KEYS:
                 name = SOLO_KEYS[key]
                 state.solo.discard(name) if name in state.solo else state.solo.add(name)
