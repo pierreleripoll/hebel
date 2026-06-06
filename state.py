@@ -107,7 +107,7 @@ class State:
         # stereo width: drive L/R with independent noise (correlated by 1-width) so
         # the wind becomes an enveloping field (0 = dual mono, 1 = fully decorrelated).
         self.stereo_width = STEREO_WIDTH
-        # reverb (stereo Freeverb on the output bus, after drive). mix=0 bypasses.
+        # reverb (stereo 16-line FDN on the output bus, after drive). mix=0 bypasses.
         self.reverb_mix = REVERB_MIX        # wet/dry blend (0 = off)
         self.reverb_room = REVERB_ROOM      # decay length / room size
         self.reverb_damping = REVERB_DAMPING  # high-freq damping of the tail

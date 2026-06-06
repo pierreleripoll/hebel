@@ -128,7 +128,7 @@ def make_audio_callback(state: State, with_input: bool = False):
     # All filter states carry two columns (left/right noise) and are filtered along
     # axis 0, so the stereo decorrelation costs nothing structurally: width just sets
     # how independent the two noise columns are (see the noise source in the callback).
-    # output-bus reverb (stereo Freeverb), applied after the drive saturation. The
+    # output-bus reverb (stereo 16-line FDN), applied after the drive saturation. The
     # sung voice gets its OWN reverb instance -- same room/damping (one shared space)
     # but an independent wet level, so the voice can be wetter or drier than the wind.
     reverb = StereoReverb(SR)
