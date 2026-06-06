@@ -252,6 +252,49 @@ MIC_EQ_BANDS = [
     (7000.0, 0.7, 0.0),   # air / sibilance
 ]
 
+# Automatic feedback suppressor (AFS, anti-Larsen notch bank), --mic only. A pool
+# of narrow notch filters that auto-place onto ringing feedback frequencies. This
+# is the dbx-AFS / Behringer-FBQ approach (NOT adaptive cancellation): each block we
+# FFT-analyse the gated voice, and a peak that is narrow, far above the local
+# spectral floor, AND sustained over several analyses is a Larsen ring (a sung vowel
+# is broadband and transient, so it never qualifies). A notch is then dropped on it
+# and deepened progressively while it persists, and lifted again once it goes quiet.
+# Default ON so the unattended exhibition is protected without an operator.
+AFS_ON = True
+AFS_N_NOTCHES = 8          # notch pool size (a few soundcheck-locked + several floating)
+AFS_NOTCH_Q = 8.65         # ~1/10-octave notch (narrow; minimal tonal damage)
+AFS_WIN = 2048             # analysis FFT length -> ~23.4 Hz bins at 48 kHz
+AFS_ANALYZE_EVERY = 1      # run detection every N blocks (1 = every ~10.7 ms)
+AFS_FREQ_LO = 150.0        # do not police below this (protect sung fundamentals/body)
+AFS_FREQ_HI = 12000.0      # nor above this
+AFS_MED_BINS = 64          # local-median window (bins) around the peak
+AFS_PMR_DB = 23.0          # peak-to-local-median ratio to call a bin a ring (dB). A
+                           # Larsen tone towers ~60 dB over the floor; a sung vowel
+                           # (vibrato-broadened) only ~14 dB, so this cleanly rejects it.
+AFS_SHARPNESS = 6.0        # peak must be this much taller than its skirt (level-free
+                           # narrowness test): a ring is a spike, a vowel is a plateau.
+AFS_SHARP_BINS = 3         # how far out (bins) the skirt is measured for sharpness
+AFS_HARMONIC_RATIO = 0.2   # reject a candidate that has a strong partner at f/2, f/3,
+                           # 2f or 3f (>= this fraction of the peak): that is a voiced
+                           # harmonic series (a sung note), not an isolated Larsen tone.
+AFS_PERSIST_K = 5          # same bin hot this many analyses before notching
+AFS_BIN_TOL = 2            # bins of wobble still counted as the same candidate
+AFS_DEPTH_STEP_DB = 3.0    # progressive deepen per confirmed analysis
+AFS_MAX_DEPTH_DB = 18.0    # deepest a single notch will go
+AFS_RELEASE_BLOCKS = 140   # idle blocks (~1.5 s) before a notch starts lifting
+# Live knobs: one "sensitivity" dial maps to the PMR threshold + persistence count.
+AFS_SENSITIVITY = 0.5      # 0 = conservative (rarely notches), 1 = aggressive
+AFS_MAX_DEPTH = 18.0       # live cap on notch depth (dB)
+AFS_MAX_NOTCHES = 8        # live cap on simultaneously active notches
+
+# Frequency shifter on the sung voice (--mic only), the other classic anti-Larsen
+# trick: shift the whole voice spectrum up a few Hz by SSB modulation (Hilbert pair
+# + quadrature oscillator). It breaks the phase coherence of the speaker->mic loop so
+# a ring "walks" up the spectrum instead of building, buying ~6 dB of gain before
+# feedback. At 3-8 Hz it is near-inaudible on a reverberant voice. 0 = off.
+MIC_SHIFT_HZ = 5.0
+MIC_SHIFT_TAPS = 127       # Hilbert FIR length (odd; group delay = (taps-1)/2 samples)
+
 # Pipe organ mode (toggle with 'o'): an additive harmonic stack (the way an organ
 # stacks pipe ranks) blended with pink noise resonating in the "tube", so it sounds
 # like wind howling through metal pipes (aeolian) rather than a clean electronic organ.

@@ -32,11 +32,12 @@ from scipy.signal import iirfilter, lfilter, lfilter_zi
 
 from config import (
     AMP_EPS, BLOCK, FREQ_HI, FREQ_LO, IDLE_TIMEOUT_S,
-    INERTIA_IDLE_FULL_S, MIC_GATE_ATTACK_S, MIC_GATE_RELEASE_S,
+    INERTIA_IDLE_FULL_S, MIC_GATE_ATTACK_S, MIC_GATE_RELEASE_S, MIC_SHIFT_TAPS,
     REST_AMP_MARGIN, REST_NOTE_MARGIN, RUMBLE_CUTOFF, SMOOTH_MS, SR,
     STORM_DRIVE, STORM_GUST_DEPTH, STORM_GUST_TAU, STORM_HIGH, STORM_MIDQ,
     STORM_SOFT_BODY, STORM_SOFT_DARK,
 )
+from feedback import FeedbackSuppressor, FrequencyShifter
 from reverb import StereoReverb
 from state import State
 
@@ -132,6 +133,11 @@ def make_audio_callback(state: State, with_input: bool = False):
     # but an independent wet level, so the voice can be wetter or drier than the wind.
     reverb = StereoReverb(SR)
     mic_reverb = StereoReverb(SR) if with_input else None
+    # Anti-Larsen on the sung voice: an automatic notch suppressor and a frequency
+    # shifter, both live only with --mic (see feedback.py). Like mic_reverb, they
+    # live in this closure so they are single-threaded with the audio callback.
+    afs = FeedbackSuppressor(SR, BLOCK) if with_input else None
+    fshift = FrequencyShifter(SR, MIC_SHIFT_TAPS) if with_input else None
 
     rumble_zi = np.zeros((2, 2))
     bp_zi = np.zeros((2, 2))
@@ -237,6 +243,13 @@ def make_audio_callback(state: State, with_input: bool = False):
             if mic is not None and not mic_on:
                 mic = None  # toggled off: drop the whole mic block (dry, reverb, EQ)
             mic_eq = state.mic_eq_bands() if mic is not None else None
+            afs_on = state.afs_on
+            afs_sensitivity = state.afs_sensitivity
+            afs_max_depth = state.afs_max_depth
+            afs_max_notches = state.afs_max_notches
+            mic_shift_hz = state.mic_shift_hz
+            afs_freeze = state.afs_freeze_request
+            state.afs_freeze_request = False  # consume the one-shot 'F' request
             muted = state.muted
             solo = set(state.solo)
             tp = state.target_position
@@ -553,6 +566,21 @@ def make_audio_callback(state: State, with_input: bool = False):
                     mic_eq_zi.append(np.zeros(2))
                 eb, ea = build_peaking_biquad(fc, q, g, SR)
                 voice, mic_eq_zi[i] = lfilter(eb, ea, voice, zi=mic_eq_zi[i])
+
+            # Anti-Larsen, applied here so it protects BOTH the dry add and the reverb
+            # send below (the reverb is the main feedback amplifier): an auto notch bank
+            # nails ringing frequencies, then a few-Hz SSB shift breaks the loop's phase
+            # coherence. afs_notches is published for the TUI readout.
+            if afs is not None and afs_on:
+                if afs_freeze:
+                    afs.freeze()
+                afs.set_params(afs_sensitivity, afs_max_depth, afs_max_notches)
+                voice = afs.process(voice)
+                state.afs_notches = afs.active_freqs()
+            elif afs is not None:
+                state.afs_notches = []
+            if fshift is not None and mic_shift_hz > 0.0:
+                voice = fshift.process(voice, mic_shift_hz)
 
         # Wind reverb: a wet/dry crossfade on the wind only (unchanged when no mic).
         if reverb_mix > 0.0:

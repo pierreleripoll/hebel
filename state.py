@@ -7,9 +7,10 @@ then synthesizes without holding it.
 import threading
 
 from config import (
+    AFS_MAX_DEPTH, AFS_MAX_NOTCHES, AFS_ON, AFS_SENSITIVITY,
     AMP_RISE_S, ATTACK_S, DRIVE, FREQ_HI, FREQ_LO, GUST_DEPTH, GUST_TAU_S,
     HIGH_BAND_GAIN, HIGH_FC, HIGH_Q, INERTIA_MAX_ADD_S, LOW_FC, LOW_Q, MID_FC_HI, MID_FC_LO,
-    MID_Q_MAX, NOTE_HI, NOTE_LO, ORGAN_AIR, ORGAN_BRIGHTNESS,
+    MIC_SHIFT_HZ, MID_Q_MAX, NOTE_HI, NOTE_LO, ORGAN_AIR, ORGAN_BRIGHTNESS,
     ORGAN_FALL_S, ORGAN_LEVEL, ORGAN_OCTAVE, ORGAN_RISE_S, ORGAN_THRESHOLD,
     MIC_DAMPING, MIC_EQ_BANDS, MIC_GAIN, MIC_GATE, MIC_ROOM, MIC_SEND,
     ORGAN_WIND, Q_DRIFT_DEPTH, Q_DRIFT_TAU_S, RELEASE_S,
@@ -58,6 +59,9 @@ class State:
         self.muted = False  # silence the audio output while still driving sound_level (dashboard-only)
         self.mic_available = False  # set True by --mic; gates the TUI mic toggle
         self.mic_on = True  # --mic only: when off, the mic block is dropped (no dry add, no reverb, no EQ)
+        self.afs_on = AFS_ON  # automatic anti-Larsen notch bank (--mic only)
+        self.afs_freeze_request = False  # TUI 'F' sets it; the audio callback consumes it
+        self.afs_notches: list[float] = []  # active notch centre freqs, published by the callback
         # solo: isolate one or more audio layers to learn what each knob does.
         # Keys: "low"/"mid"/"high" (the 3 wind bands), "bourdon", "organ". Empty set
         # = everything plays. The audio callback mixes only the soloed components.
@@ -119,6 +123,11 @@ class State:
         self.mic_room = MIC_ROOM            # voice reverb room size (independent of the wind)
         self.mic_damping = MIC_DAMPING      # voice reverb damping (darker tail tames howl)
         self.mic_gate = MIC_GATE            # noise gate threshold on the mic (anti-Larsen)
+        # Anti-Larsen: automatic notch suppressor + frequency shifter (both --mic only).
+        self.afs_sensitivity = AFS_SENSITIVITY  # one dial -> detection threshold + persistence
+        self.afs_max_depth = AFS_MAX_DEPTH      # deepest notch (dB)
+        self.afs_max_notches = AFS_MAX_NOTCHES  # max simultaneously active notches
+        self.mic_shift_hz = MIC_SHIFT_HZ        # SSB voice frequency shift (0 = off)
         # Parametric EQ on the mic (4 peaking bands, each Fc/Q/gain dB). Flat (0 dB)
         # = transparent. Stored as flat attrs so the TUI knob list and preset save
         # pick them up unchanged; mic_eq_bands() gathers them for the audio callback.

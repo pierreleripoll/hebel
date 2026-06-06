@@ -102,6 +102,14 @@ KNOB_DEFS = MACROS + [
          "Amortissement de la reverb voix : haut = queue sombre (calme aussi le larsen aigu)"),
     Knob("mic gate    ", "mic_gate",      0.0,   0.1,   0.005,"{:>6.3f}   ",
          "Noise gate anti-larsen : coupe le micro sous ce niveau (0 = off ; monter juste au-dessus du bruit)"),
+    Knob("AFS sens    ", "afs_sensitivity",0.0,  1.0,   0.05, "{:>6.2f}   ",
+         "Anti-larsen auto (touche L) : sensibilite 0 = prudent, 1 = agressif (pilote seuil + persistance)"),
+    Knob("AFS prof max", "afs_max_depth", 3.0,  24.0,   1.0,  "{:>6.1f} dB",
+         "Anti-larsen : profondeur max d'un creux (dB) ; plus profond = coupe plus fort le sifflement"),
+    Knob("AFS nb max  ", "afs_max_notches",1.0,  8.0,   1.0,  "{:>6.0f}   ",
+         "Anti-larsen : nombre max de creux actifs simultanes"),
+    Knob("mic shift   ", "mic_shift_hz",  0.0,  10.0,   0.5,  "{:>6.1f} Hz",
+         "Decalage de frequence anti-larsen (SSB) : 0 = off ; 3-8 Hz casse la boucle, ~inaudible"),
     Knob("mic EQ1 Fc  ", "mic_eq1_fc",   30.0,  500.0,  10.0,  "{:>6.0f} Hz",
          "EQ micro bande 1 (grave) : frequence centrale de la cloche"),
     Knob("mic EQ1 Q   ", "mic_eq1_q",     0.3,   10.0,   0.1,  "{:>6.2f}   ",
@@ -206,6 +214,8 @@ def tui_loop(stdscr, state: State, port: str, baud: int, fake: bool = False):
             aplm = state.autoplay_max
             mut = state.muted
             mica, micon = state.mic_available, state.mic_on
+            afson = state.afs_on
+            afs_notches = list(state.afs_notches)
             solo = set(state.solo)
             dmxa, dmxon = state.dmx_available, state.dmx_on
             cp = state.cur_position
@@ -246,6 +256,7 @@ def tui_loop(stdscr, state: State, port: str, baud: int, fake: bool = False):
         line2 = [tog(apl, "autoplay", "a"), tog(aplm, "max-vol", "A"), tog(mut, "mute", "m")]
         if mica:
             line2.append(tog(micon, "mic", "M"))
+            line2.append(tog(afson, "anti-larsen", "L"))
         if dmxa:
             line2.append(tog(dmxon, "dmx fan", "d"))
         solo_line = "solo: " + "  ".join(
@@ -298,14 +309,21 @@ def tui_loop(stdscr, state: State, port: str, baud: int, fake: bool = False):
         else:
             rn = f"{rest_note:.0f}" if rest_note is not None else "--"
             rest_str = f"rest={rest_amp:.2f}/{rn}"
+        if mica and afson:
+            afs_str = "  AFS:" + (",".join(f"{f:.0f}" for f in afs_notches)
+                                  if afs_notches else "-")
+        else:
+            afs_str = ""
         _put(stdscr, frow + 4, 2,
-             f"amp={ca:.2f}  tilt={tilt:.2f}{spatial_str}  {cc_str}  {rest_str}", max_x)
+             f"amp={ca:.2f}  tilt={tilt:.2f}{spatial_str}  {cc_str}  {rest_str}{afs_str}",
+             max_x)
         if status_frames > 0:
             _put(stdscr, frow + 5, 0, status, max_x, curses.A_BOLD)
             status_frames -= 1
-        toggles = "3/g/5/t/o/s/a" + ("/M" if mica else "") + ("/d" if dmxa else "")
+        toggles = "3/g/5/t/o/s/a" + ("/M/L" if mica else "") + ("/d" if dmxa else "")
+        larsen = "  F fige-larsen" if mica else ""
         _put(stdscr, frow + 6, 0,
-             f"↑↓ sel  ←→ adj  {toggles} tog  z/x/v/b/n solo  c calib  w save  q quit",
+             f"↑↓ sel  ←→ adj  {toggles} tog  z/x/v/b/n solo  c calib{larsen}  w save  q quit",
              max_x)
         stdscr.refresh()
 
@@ -355,6 +373,10 @@ def tui_loop(stdscr, state: State, port: str, baud: int, fake: bool = False):
                 state.muted = not state.muted
             elif key == ord("M") and state.mic_available:
                 state.mic_on = not state.mic_on
+            elif key == ord("L") and state.mic_available:
+                state.afs_on = not state.afs_on
+            elif key == ord("F") and state.mic_available:
+                state.afs_freeze_request = True  # consumed by the audio callback
             elif key in SOLO_KEYS:
                 name = SOLO_KEYS[key]
                 state.solo.discard(name) if name in state.solo else state.solo.add(name)

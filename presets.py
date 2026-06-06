@@ -16,7 +16,7 @@ PRESET_PATH = Path(__file__).resolve().parent / "preset.json"
 # Sound-shaping toggles worth persisting alongside the knobs. Excludes runtime /
 # hardware modes (autoplay demo, dmx fan) that belong to a session, not a tuning.
 TOGGLE_ATTRS = ("use_3band", "use_gust", "use_fifth", "third_mode",
-                "organ_mode", "spatial_mode")
+                "organ_mode", "spatial_mode", "afs_on")
 
 
 def save_preset(state: State, path: Path = PRESET_PATH) -> None:
