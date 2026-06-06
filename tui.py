@@ -48,6 +48,8 @@ KNOB_DEFS = MACROS + [
          "Profondeur des rafales (modulation lente et aleatoire du volume)"),
     Knob("gust tau    ", "gust_tau_s",   0.2,   8.0,   0.2,  "{:>6.1f} s ",
          "Duree d'une rafale (constante de temps : plus haut = rafales plus lentes)"),
+    Knob("gust layers ", "gust_layers",   1.0,   4.0,   1.0,  "{:>6.0f}   ",
+         "Turbulence fractale : couches de rafales superposees a des echelles plus rapides (1 = houle lente seule, 2-4 = air turbulent multi-echelle)"),
     Knob("Q drift     ", "q_drift_depth",0.0,   0.5,   0.02, "{:>6.2f}   ",
          "Profondeur de la derive de resonance (donne de la vie au timbre)"),
     Knob("Q drift tau ", "q_drift_tau_s",0.5,   8.0,   0.5,  "{:>6.1f} s ",

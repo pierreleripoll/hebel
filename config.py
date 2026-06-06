@@ -159,6 +159,13 @@ MID_FC_LO, MID_FC_HI = 250.0, 2200.0   # mid band center range (Hz, log)
 GUST_DEPTH = 0.30          # ±30% amplitude swing
 GUST_TAU_S = 1.6           # ~1.6 s correlation time
 
+# Fractal gust: stack extra faster, shallower random-walk layers an octave apart
+# (tau/2, tau/4, tau/8) on top of the main gust, with 1/f-decaying depth, summed as
+# deviations around 1. Real moving air is turbulent across many timescales at once;
+# one LFO reads as a single smooth wobble, so the layers make the breath gust like
+# real wind. 1 = just the single slow swell (legacy); 2-4 add turbulence detail.
+GUST_LAYERS = 1
+
 # Q drift: slow random-walk on bandpass resonance. Theremin doesn't control Q,
 # so this fills a gap rather than competing with hand gestures.
 Q_DRIFT_DEPTH = 0.15       # ±15% Q wobble

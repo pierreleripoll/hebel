@@ -168,6 +168,7 @@ def make_audio_callback(state: State, with_input: bool = False):
 
     pink_zis = [np.zeros((1, 2)) for _ in PINK_POLES]
     gust_state = 0.0
+    gust_extra_states = [0.0, 0.0, 0.0]  # faster fractal-gust layers (tau/2, /4, /8)
     q_drift_state = 0.0
 
     # zi persists across blocks so coef changes (player moves the theremin) don't click.
@@ -218,7 +219,7 @@ def make_audio_callback(state: State, with_input: bool = False):
     def _process(outdata, frames, mic):
         """Synthesize one block into outdata. mic is the input block (frames, mono)
         for full-duplex, or None when output-only."""
-        nonlocal rumble_zi, bp_zi, low_zi, mid_zi, high_zi, gust_state, q_drift_state
+        nonlocal rumble_zi, bp_zi, low_zi, mid_zi, high_zi, gust_state, gust_extra_states, q_drift_state
         nonlocal bourd_root_zi, bourd_fifth_zi, bourd_third_zi
         nonlocal organ_phase, trem_phase, organ_waver_state, organ_swell
         nonlocal presence, last_msg_count, blocks_since_msg, idle_secs, gate_env, mic_lp_zi
@@ -282,6 +283,7 @@ def make_audio_callback(state: State, with_input: bool = False):
             high_fc, high_q = state.high_fc, state.high_q
             mid_fc_lo, mid_fc_hi = state.mid_fc_lo, state.mid_fc_hi
             gust_depth, gust_tau_s = state.gust_depth, state.gust_tau_s
+            gust_layers = state.gust_layers
             q_drift_depth, q_drift_tau_s = state.q_drift_depth, state.q_drift_tau_s
             drive = state.drive
             high_band_gain = state.high_band_gain
@@ -397,6 +399,17 @@ def make_audio_callback(state: State, with_input: bool = False):
             gust_tau_eff = gust_tau_s * (1.0 - STORM_GUST_TAU * m)
             gust_alpha = 1.0 - math.exp(-(BLOCK / SR) / max(gust_tau_eff, 0.05))
             gust_state, gust_mod = lfo_step(gust_state, gust_alpha, gust_depth_eff)
+            # Fractal turbulence: stack faster, shallower random-walk layers an octave
+            # apart (tau/2, tau/4...) with 1/f-decaying depth, summed as deviations
+            # around 1, so the breath gusts across many timescales like real moving air.
+            # gust_layers == 1 leaves gust_mod exactly as the single slow swell above.
+            for li in range(min(int(gust_layers) - 1, len(gust_extra_states))):
+                scale = 2.0 ** (li + 1)
+                sub_alpha = 1.0 - math.exp(-(BLOCK / SR) / max(gust_tau_eff / scale, 0.02))
+                gust_extra_states[li], sub_mod = lfo_step(
+                    gust_extra_states[li], sub_alpha, gust_depth_eff / scale)
+                gust_mod += sub_mod - 1.0
+            gust_mod = 1.0 + max(-0.95, min(0.95, gust_mod - 1.0))
         else:
             gust_mod = 1.0
         amp_eff = amp * gust_mod if use_gust else amp
