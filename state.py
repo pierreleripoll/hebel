@@ -9,7 +9,7 @@ import threading
 from config import (
     AFS_MAX_DEPTH, AFS_MAX_NOTCHES, AFS_ON, AFS_SENSITIVITY,
     AMP_RISE_S, ATTACK_S, DRIVE, FREQ_HI, FREQ_LO, GUST_DEPTH, GUST_LAYERS, GUST_TAU_S,
-    HIGH_BAND_GAIN, HIGH_FC, HIGH_Q, INERTIA_MAX_ADD_S, LOW_FC, LOW_Q, MID_FC_HI, MID_FC_LO,
+    EOLIAN_DEPTH, HIGH_BAND_GAIN, HIGH_FC, HIGH_Q, INERTIA_MAX_ADD_S, LOW_FC, LOW_Q, MID_FC_HI, MID_FC_LO,
     MIC_SHIFT_HZ, MID_Q_MAX, NOTE_HI, NOTE_LO, ORGAN_AIR, ORGAN_BRIGHTNESS,
     ORGAN_FALL_S, ORGAN_HOLD, ORGAN_LEVEL, ORGAN_NOTE, ORGAN_OCTAVE, ORGAN_RISE_S, ORGAN_THRESHOLD,
     MIC_DAMPING, MIC_EQ_BANDS, MIC_GAIN, MIC_GATE, MIC_ROOM, MIC_SEND,
@@ -76,6 +76,7 @@ class State:
         self.gust_depth = GUST_DEPTH
         self.gust_tau_s = GUST_TAU_S
         self.gust_layers = GUST_LAYERS  # fractal turbulence layers (1 = single slow swell)
+        self.eolian_depth = EOLIAN_DEPTH  # gust lifts the formant pitch (Strouhal); 0 = fixed
         self.q_drift_depth = Q_DRIFT_DEPTH
         self.q_drift_tau_s = Q_DRIFT_TAU_S
         self.drive = DRIVE

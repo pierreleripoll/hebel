@@ -166,6 +166,12 @@ GUST_TAU_S = 1.6           # ~1.6 s correlation time
 # real wind. 1 = just the single slow swell (legacy); 2-4 add turbulence detail.
 GUST_LAYERS = 1
 
+# Eolian pitch coupling (Strouhal relation): a real edge/aperture tone rises in
+# pitch with wind speed. So a gust above the wind's mean lifts the mid + high
+# formant centers (3-band mode), making the whistle "lift" as a gust swells. The
+# played pitch is untouched; only the formants ride the gust. 0 = fixed formants.
+EOLIAN_DEPTH = 0.0
+
 # Q drift: slow random-walk on bandpass resonance. Theremin doesn't control Q,
 # so this fills a gap rather than competing with hand gestures.
 Q_DRIFT_DEPTH = 0.15       # ±15% Q wobble

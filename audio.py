@@ -284,6 +284,7 @@ def make_audio_callback(state: State, with_input: bool = False):
             mid_fc_lo, mid_fc_hi = state.mid_fc_lo, state.mid_fc_hi
             gust_depth, gust_tau_s = state.gust_depth, state.gust_tau_s
             gust_layers = state.gust_layers
+            eolian_depth = state.eolian_depth
             q_drift_depth, q_drift_tau_s = state.q_drift_depth, state.q_drift_tau_s
             drive = state.drive
             high_band_gain = state.high_band_gain
@@ -431,10 +432,19 @@ def make_audio_callback(state: State, with_input: bool = False):
             mid_fc = mid_fc_lo * (mid_fc_hi / mid_fc_lo) ** tilt
             mid_Q = (1.2 + mid_q_max * (amp ** 0.6) * (1.0 + STORM_MIDQ * m)) * q_mod
 
+            # Eolian coupling (Strouhal): a gust lifts the formant pitch, so the wind
+            # whistle rises as it swells. Applied to the mid + high band centers only
+            # (formants, not the played pitch). eolian_depth 0 = fixed formants.
+            high_fc_eff = high_fc
+            if eolian_depth > 0.0:
+                lift = 1.0 + eolian_depth * (gust_mod - 1.0)
+                mid_fc = max(20.0, min(SR * 0.45, mid_fc * lift))
+                high_fc_eff = max(20.0, min(SR * 0.45, high_fc * lift))
+
             # rebuild biquads each block — cheap and lets knobs change live
             low_b, low_a = build_biquad_bandpass(low_fc, low_q, SR)
             mid_b, mid_a = build_biquad_bandpass(mid_fc, mid_Q, SR)
-            high_b, high_a = build_biquad_bandpass(high_fc, high_q, SR)
+            high_b, high_a = build_biquad_bandpass(high_fc_eff, high_q, SR)
 
             low, low_zi = lfilter(low_b, low_a, src, axis=0, zi=low_zi)
             mid, mid_zi = lfilter(mid_b, mid_a, src, axis=0, zi=mid_zi)
