@@ -8,6 +8,7 @@ Signal flow per block:
     → optional bourdon voices (narrow bandpass at root + 5th + 3rd)
     → tanh saturation (drive knob)
     → optional stereo pan (spatial mode)
+    → subsonic high-pass + brick-wall limiter (speaker protection; final bus)
 
 The noise source is generated as two independent realisations (left/right),
 correlated by rho = 1 - stereo_width, and run through the SAME filters, so the wind
@@ -20,6 +21,9 @@ blended with pink noise resonating at the same harmonics (the "air in the metal
 tube"). It is driven by the SAME gust LFO as the wind, which swells, brightens, and
 sharpens it together with the audible wind — so it sounds like wind resonating a
 building, not a separate organ. The sweep is compressed onto a narrow bass range.
+In "hold" mode (organ_hold) the pipe instead holds one fixed note (organ_note); the
+theremin no longer sets its pitch, but the waver/vibrato/gust overblow still detune
+and swell it, so the held note keeps breathing with the wind rather than sitting dead.
 
 Filter coefficients are recomputed per block (cheap), so any knob change takes
 effect within ~10 ms.
@@ -28,14 +32,15 @@ import math
 import sys
 
 import numpy as np
-from scipy.signal import iirfilter, lfilter, lfilter_zi
+from scipy.signal import butter, iirfilter, lfilter, lfilter_zi, sosfilt
 
 from config import (
     AMP_EPS, BLOCK, FREQ_HI, FREQ_LO, IDLE_TIMEOUT_S,
-    INERTIA_IDLE_FULL_S, MIC_GATE_ATTACK_S, MIC_GATE_RELEASE_S, MIC_SHIFT_TAPS,
-    REST_AMP_MARGIN, REST_NOTE_MARGIN, RUMBLE_CUTOFF, SMOOTH_MS, SR,
-    STORM_DRIVE, STORM_GUST_DEPTH, STORM_GUST_TAU, STORM_HIGH, STORM_MIDQ,
-    STORM_SOFT_BODY, STORM_SOFT_DARK,
+    INERTIA_IDLE_FULL_S, LIMITER_RELEASE_S, MIC_GATE_ATTACK_S, MIC_GATE_RELEASE_S,
+    MIC_SHIFT_TAPS, OUTPUT_CEILING, OUTPUT_HARD_CEIL, REST_AMP_MARGIN,
+    REST_NOTE_MARGIN, RUMBLE_CUTOFF, SMOOTH_MS, SR, STORM_DRIVE, STORM_GUST_DEPTH,
+    STORM_GUST_TAU, STORM_HIGH, STORM_MIDQ, STORM_SOFT_BODY, STORM_SOFT_DARK,
+    SUBSONIC_HP_HZ, SUBSONIC_HP_ORDER,
 )
 from feedback import FeedbackSuppressor, FrequencyShifter
 from reverb import StereoReverb
@@ -125,6 +130,16 @@ def make_audio_callback(state: State, with_input: bool = False):
     rumble_b, rumble_a = iirfilter(
         2, RUMBLE_CUTOFF / (SR / 2.0), btype="low", ftype="butter"
     )
+    # Subsonic high-pass on the final output bus (speaker protection, see config). SOS
+    # form for numerical stability at this very low cutoff relative to SR. The cutoff is
+    # a live knob (state.subsonic_hp_hz), so the coefficients are rebuilt below only when
+    # it changes; the section count (hence the zi shape) is fixed by the order.
+    def build_sub_hp(fc: float):
+        return butter(SUBSONIC_HP_ORDER, max(5.0, min(fc, SR * 0.45)) / (SR / 2.0),
+                      btype="high", output="sos")
+    sub_hp_cached = SUBSONIC_HP_HZ
+    sub_sos = build_sub_hp(sub_hp_cached)
+    lim_rel_alpha = 1.0 - math.exp(-(BLOCK / SR) / max(LIMITER_RELEASE_S, 1e-4))
     # All filter states carry two columns (left/right noise) and are filtered along
     # axis 0, so the stereo decorrelation costs nothing structurally: width just sets
     # how independent the two noise columns are (see the noise source in the callback).
@@ -141,6 +156,11 @@ def make_audio_callback(state: State, with_input: bool = False):
 
     rumble_zi = np.zeros((2, 2))
     bp_zi = np.zeros((2, 2))
+
+    # subsonic high-pass state (n_sections, 2, 2 stereo cols) + limiter gain, both
+    # carried across blocks so coef state and gain recovery stay seamless.
+    sub_zi = np.zeros((sub_sos.shape[0], 2, 2))
+    limiter_gain = 1.0
 
     low_zi = np.zeros((2, 2))
     mid_zi = np.zeros((2, 2))
@@ -202,6 +222,7 @@ def make_audio_callback(state: State, with_input: bool = False):
         nonlocal bourd_root_zi, bourd_fifth_zi, bourd_third_zi
         nonlocal organ_phase, trem_phase, organ_waver_state, organ_swell
         nonlocal presence, last_msg_count, blocks_since_msg, idle_secs, gate_env, mic_lp_zi
+        nonlocal sub_zi, limiter_gain, sub_sos, sub_hp_cached
 
         with state.lock:
             tf, ta = state.target_freq, state.target_amp
@@ -219,6 +240,8 @@ def make_audio_callback(state: State, with_input: bool = False):
             use_fifth = state.use_fifth
             third_mode = state.third_mode
             organ_mode = state.organ_mode
+            organ_hold = state.organ_hold
+            organ_note = state.organ_note
             organ_octave = state.organ_octave
             organ_brightness = state.organ_brightness
             organ_air, organ_wind = state.organ_air, state.organ_wind
@@ -234,6 +257,7 @@ def make_audio_callback(state: State, with_input: bool = False):
             reverb_room = state.reverb_room
             reverb_damping = state.reverb_damping
             wind_gain = state.wind_gain
+            subsonic_hp_hz = state.subsonic_hp_hz
             mic_gain = state.mic_gain
             mic_send = state.mic_send
             mic_room = state.mic_room
@@ -476,13 +500,18 @@ def make_audio_callback(state: State, with_input: bool = False):
                              * (1.0 + organ_wind * gust_dev) * (1.0 + trem_depth * trem))
             bright = min(1.0, max(0.0, organ_brightness + ORGAN_WIND_BRIGHT * organ_wind * gust_dev))
 
-            # compress the theremin's full sweep onto a narrow bass range: recover the
-            # hand position (0..1) from the pitch, then span only ORGAN_RANGE_SEMIS
-            # semitones above a deep base note. waver + vibrato + the wind's overblow
-            # (gust_dev) detune it slightly for a living, wind-driven pitch.
-            ratio = (math.log(f) - math.log(FREQ_LO)) / (math.log(FREQ_HI) - math.log(FREQ_LO))
-            ratio = max(0.0, min(1.0, ratio))
-            f0 = ORGAN_BASE_HZ * (2.0 ** organ_octave) * (2.0 ** (ratio * ORGAN_RANGE_SEMIS / 12.0))
+            # Base pitch of the pipe. In hold mode it is one fixed note (organ_note,
+            # a MIDI number); otherwise the theremin's full sweep is compressed onto a
+            # narrow bass range -- recover the hand position (0..1) from the pitch, then
+            # span only ORGAN_RANGE_SEMIS semitones above a deep base note. Either way,
+            # waver + vibrato + the wind's overblow (gust_dev) detune it slightly for a
+            # living, wind-driven pitch (so a held note still breathes, never dead-flat).
+            if organ_hold:
+                f0 = 440.0 * 2.0 ** ((organ_note - 69.0) / 12.0)
+            else:
+                ratio = (math.log(f) - math.log(FREQ_LO)) / (math.log(FREQ_HI) - math.log(FREQ_LO))
+                ratio = max(0.0, min(1.0, ratio))
+                f0 = ORGAN_BASE_HZ * (2.0 ** organ_octave) * (2.0 ** (ratio * ORGAN_RANGE_SEMIS / 12.0))
             f0 = f0 * waver_mod * (1.0 + trem_pitch * trem) * (1.0 + ORGAN_WIND_PITCH * organ_wind * gust_dev)
             f0 = max(20.0, min(SR * 0.45, f0))
 
@@ -618,6 +647,23 @@ def make_audio_callback(state: State, with_input: bool = False):
             if mic_gain > 0.0:
                 out = out + voice[:, None] * mic_gain
             np.clip(out, -1.0, 1.0, out)  # master ceiling once the voice contributes
+
+        # Speaker protection (final bus): strip the inaudible sub that over-drives the
+        # woofer, then limit the peak below the DAC ceiling so a loud gust never hard-
+        # clips into the tweeters. The limiter drops gain instantly to the target on a
+        # peak (block granularity) and releases slowly; the gain change is ramped across
+        # the block so it never clicks, and a final hard clip backstops any overshoot.
+        if subsonic_hp_hz != sub_hp_cached:
+            sub_sos = build_sub_hp(subsonic_hp_hz)
+            sub_hp_cached = subsonic_hp_hz
+        out, sub_zi = sosfilt(sub_sos, out, axis=0, zi=sub_zi)
+        peak = float(np.max(np.abs(out))) if out.size else 0.0
+        target_gain = OUTPUT_CEILING / peak if peak > OUTPUT_CEILING else 1.0
+        new_gain = (target_gain if target_gain < limiter_gain
+                    else limiter_gain + (target_gain - limiter_gain) * lim_rel_alpha)
+        out = out * np.linspace(limiter_gain, new_gain, frames)[:, None]
+        limiter_gain = new_gain
+        np.clip(out, -OUTPUT_HARD_CEIL, OUTPUT_HARD_CEIL, out)
 
         n_ch = outdata.shape[1]
         # out is a decorrelated stereo pair. On a stereo device, emit it directly.

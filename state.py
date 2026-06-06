@@ -11,12 +11,12 @@ from config import (
     AMP_RISE_S, ATTACK_S, DRIVE, FREQ_HI, FREQ_LO, GUST_DEPTH, GUST_TAU_S,
     HIGH_BAND_GAIN, HIGH_FC, HIGH_Q, INERTIA_MAX_ADD_S, LOW_FC, LOW_Q, MID_FC_HI, MID_FC_LO,
     MIC_SHIFT_HZ, MID_Q_MAX, NOTE_HI, NOTE_LO, ORGAN_AIR, ORGAN_BRIGHTNESS,
-    ORGAN_FALL_S, ORGAN_LEVEL, ORGAN_OCTAVE, ORGAN_RISE_S, ORGAN_THRESHOLD,
+    ORGAN_FALL_S, ORGAN_HOLD, ORGAN_LEVEL, ORGAN_NOTE, ORGAN_OCTAVE, ORGAN_RISE_S, ORGAN_THRESHOLD,
     MIC_DAMPING, MIC_EQ_BANDS, MIC_GAIN, MIC_GATE, MIC_ROOM, MIC_SEND,
     ORGAN_WIND, Q_DRIFT_DEPTH, Q_DRIFT_TAU_S, RELEASE_S,
     REVERB_DAMPING, REVERB_MIX, REVERB_ROOM,
-    STEREO_WIDTH, STORM, STREAM_PITCH_FULL, STREAM_VOL_FULL, WIND_GAIN,
-    TREM_DEPTH, TREM_PITCH, TREM_RATE, VOL_CURVE,
+    STEREO_WIDTH, STORM, STREAM_PITCH_FULL, STREAM_VOL_FULL, SUBSONIC_HP_HZ,
+    WIND_GAIN, TREM_DEPTH, TREM_PITCH, TREM_RATE, VOL_CURVE,
 )
 
 
@@ -87,6 +87,8 @@ class State:
         self.tone_level = 0.0  # bourdon voice (pitched-wind intervals) added on top of wind
         self.bourdon_q = 12.0  # higher = narrower whistle, more pitched; lower = airier
         # organ mode knobs (only active when organ_mode is on)
+        self.organ_hold = ORGAN_HOLD      # hold one fixed note (organ_note) instead of tracking the theremin
+        self.organ_note = ORGAN_NOTE      # the held note as a MIDI number (used when organ_hold is on)
         self.organ_octave = ORGAN_OCTAVE  # octave of the lowest organ note (-3 = deep pedal)
         self.organ_brightness = ORGAN_BRIGHTNESS  # 0 = dark/bassy, 1 = full bright chorus
         self.organ_air = ORGAN_AIR        # resonant "air in the metal tube" amount
@@ -114,6 +116,11 @@ class State:
         # master gain on the wind bus only (post-drive/reverb, pre-mic), so the wind
         # can be balanced against the sung voice without touching the mic level/reverb.
         self.wind_gain = WIND_GAIN
+        # subsonic high-pass cutoff on the final output bus (speaker protection): raise
+        # it to strip more inaudible sub-bass that over-drives the woofer ("cone flutter"
+        # at loud, low pitch). The audible wind body sits at LOW_FC=110 Hz, so up to ~80
+        # Hz stays clean; higher trades body for excursion safety.
+        self.subsonic_hp_hz = SUBSONIC_HP_HZ
         # microphone (sung voice), only live with --mic. Added clean (never through the
         # wind's tanh drive), with its OWN reverb instance: same room/damping as the
         # wind but an independent wet level. mic_gain=0 -> reverb-only, for use with the

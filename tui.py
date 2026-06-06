@@ -58,8 +58,10 @@ KNOB_DEFS = MACROS + [
          "Niveau du bourdon : voix sifflee accordee ajoutee au vent (0 = absente)"),
     Knob("bourdon Q   ", "bourdon_q",    2.0,  30.0,   1.0,  "{:>6.1f}   ",
          "Finesse du bourdon (haut = sifflement etroit/accorde, bas = plus aerien)"),
+    Knob("organ note  ", "organ_note",   12.0,  84.0,   1.0,  "{:>6.0f}   ",
+         "Note tenue de l'orgue (no MIDI : 38=re2, 50=re3, 60=do3) -- active avec 'hold' (O) ; sinon l'orgue suit le theremin"),
     Knob("organ octave", "organ_octave",-3.0,   0.0,   1.0,  "{:>+6.0f}   ",
-         "Octave de la note grave de l'orgue (-3 = pedale tres grave)"),
+         "Octave de la note grave de l'orgue quand il SUIT le theremin (-3 = pedale tres grave ; ignore en mode hold)"),
     Knob("organ bright", "organ_brightness", 0.0, 1.0,  0.05, "{:>6.2f}   ",
          "Brillance de l'orgue : 0 = sombre/grave, 1 = plein choeur brillant"),
     Knob("organ air   ", "organ_air",    0.0,   1.0,   0.05, "{:>6.2f}   ",
@@ -92,6 +94,8 @@ KNOB_DEFS = MACROS + [
          "Amortissement des aigus dans la queue : 0 = brillant, 1 = sombre/feutre"),
     Knob("wind gain   ", "wind_gain",     0.0,   4.0,   0.1,  "{:>6.2f}   ",
          "Volume global du vent/theremin (n'affecte PAS le micro ni sa reverb) : 1 = unite, >1 amplifie"),
+    Knob("sub HP cut  ", "subsonic_hp_hz", 20.0, 250.0,  5.0,  "{:>6.0f} Hz",
+         "Filtre coupe-bas de protection HP : monter pour tuer le fretillement grave (excursion du woofer) ; le corps du vent est a 110 Hz"),
     Knob("mic gain    ", "mic_gain",      0.0,   4.0,   0.1,  "{:>6.2f}   ",
          "Niveau sec du micro dans la sortie : 0 = aucun (monitoring direct SSL), >1 = amplifie"),
     Knob("mic reverb  ", "mic_send",      0.0,   2.0,   0.05, "{:>6.2f}   ",
@@ -249,6 +253,7 @@ def tui_loop(stdscr, state: State, port: str, baud: int, fake: bool = False):
             u3, ug = state.use_3band, state.use_gust
             u5, tm = state.use_fifth, state.third_mode
             org = state.organ_mode
+            orgh = state.organ_hold
             usp = state.spatial_mode
             apl = state.autoplay_on
             aplm = state.autoplay_max
@@ -292,7 +297,8 @@ def tui_loop(stdscr, state: State, port: str, baud: int, fake: bool = False):
             return f"[{'x' if on else ' '}]{label}({key})"
         line1 = "  ".join((
             tog(u3, "3band", "3"), tog(ug, "gust", "g"), tog(u5, "fifth", "5"),
-            f"third:{THIRD_LABELS[tm]}(t)", tog(org, "organ", "o"), tog(usp, "spatial", "s"),
+            f"third:{THIRD_LABELS[tm]}(t)", tog(org, "organ", "o"), tog(orgh, "hold", "O"),
+            tog(usp, "spatial", "s"),
         ))
         line2 = [tog(apl, "autoplay", "a"), tog(aplm, "max-vol", "A"), tog(mut, "mute", "m")]
         if mica:
@@ -366,7 +372,7 @@ def tui_loop(stdscr, state: State, port: str, baud: int, fake: bool = False):
         if status_frames > 0:
             _put(stdscr, frow + 5, 0, status, max_x, curses.A_BOLD)
             status_frames -= 1
-        toggles = "3/g/5/t/o/s/a" + ("/M/L" if mica else "") + ("/d" if dmxa else "")
+        toggles = "3/g/5/t/o/O/s/a" + ("/M/L" if mica else "") + ("/d" if dmxa else "")
         larsen = "  F fige-larsen" if mica else ""
         _put(stdscr, frow + 6, 0,
              f"↑↓ sel  ←→ adj  {toggles} tog  z/x/v/b/n solo  c calib{larsen}  w save  q quit",
@@ -424,6 +430,10 @@ def tui_loop(stdscr, state: State, port: str, baud: int, fake: bool = False):
                 state.third_mode = (state.third_mode + 1) % 3
             elif key == ord("o"):
                 state.organ_mode = not state.organ_mode
+            elif key == ord("O"):
+                state.organ_hold = not state.organ_hold
+                if state.organ_hold:
+                    state.organ_mode = True  # holding a note is pointless with the organ off
             elif key == ord("s"):
                 state.spatial_mode = not state.spatial_mode
                 # re-derive freq/position from current MIDI state under the new mode

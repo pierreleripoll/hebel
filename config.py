@@ -218,6 +218,24 @@ REVERB_DAMPING = 0.5       # high-frequency damping in the tail: 0 = bright, 1 =
 # the wind clips into the tanh ceiling, so use it to balance, not to overdrive.
 WIND_GAIN = 1.0
 
+# Speaker protection on the FINAL output bus (after everything, mic included). Two
+# protective (not tonal) stages, added because a loud wind at very low pitch was
+# pushing woofers into audible over-excursion ("cone forcing/flutter"):
+#   1. A subsonic high-pass removes the inaudible sub-bass a broadband wind dumps
+#      below the audible range -- energy you can't hear but that drives big cone
+#      excursion. A 4th-order (24 dB/oct) high-pass actually REDUCES excursion below
+#      the cutoff rather than just flattening it. It sits well under the wind's body
+#      (LOW_FC=110 Hz), so the audible voice is untouched.
+#   2. A brick-wall limiter holds the peak just under the DAC ceiling so a loud gust
+#      can never hard-clip (clipping injects HF that cooks tweeters). It only engages
+#      on peaks above OUTPUT_CEILING; normal levels pass through unchanged. A final
+#      hard clip at OUTPUT_HARD_CEIL is an absolute backstop that should rarely fire.
+SUBSONIC_HP_HZ = 30.0      # subsonic rumble-filter cutoff (Hz)
+SUBSONIC_HP_ORDER = 4      # 24 dB/oct: reduces, not just flattens, excursion below cutoff
+OUTPUT_CEILING = 0.89      # limiter target peak (~ -1 dBFS)
+OUTPUT_HARD_CEIL = 0.99    # absolute hard-clip backstop (last resort)
+LIMITER_RELEASE_S = 0.1    # how fast the limiter gain recovers after a peak passes
+
 # Microphone input (opt-in via --mic): a sung-voice mic enters through the sound
 # card input. The voice is NOT run through the wind's tanh drive (that would distort
 # it) -- it is added clean. It gets its OWN reverb instance (same room/damping as the
@@ -300,6 +318,13 @@ MIC_SHIFT_TAPS = 127       # Hilbert FIR length (odd; group delay = (taps-1)/2 s
 # Pipe organ mode (toggle with 'o'): an additive harmonic stack (the way an organ
 # stacks pipe ranks) blended with pink noise resonating in the "tube", so it sounds
 # like wind howling through metal pipes (aeolian) rather than a clean electronic organ.
+# Hold mode (toggle 'O'): instead of tracking the theremin pitch (compressed onto a
+# bass range), the pipe holds ONE fixed note chosen by ORGAN_NOTE -- the wind just
+# blows through that single resonant tube. The waver, vibrato, gust overblow and air
+# still apply, so the held note stays alive and breathes with the wind. The volume
+# antenna still drives the swell (blow harder -> louder/brighter/slightly sharper).
+ORGAN_HOLD = False         # True = hold ORGAN_NOTE; False = track the theremin (sweep)
+ORGAN_NOTE = 38            # held note as a MIDI number when ORGAN_HOLD is on (38 = D2 ~ 73 Hz)
 ORGAN_OCTAVE = -2.0        # octave of the lowest organ note (-3 = very deep pedal bass)
 ORGAN_BRIGHTNESS = 0.35    # tilts the upper partials: 0 = dark/bassy, 1 = full bright chorus
 ORGAN_AIR = 0.45           # resonant "air in the metal tube" (pitched breath through the pipe)
