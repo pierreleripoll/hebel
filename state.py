@@ -149,6 +149,10 @@ class State:
         self.sound_level = 0.0
         self.dmx_available = False
         self.dmx_on = False
+        # Raw mic input RMS (full-duplex only), published by the audio callback before
+        # any gate/EQ/gain so the TUI can show an at-a-glance "is the mic capturing?"
+        # meter independent of mic_gain/mic_send. 0 when output-only.
+        self.mic_level = 0.0
 
     @property
     def brightness(self) -> float:

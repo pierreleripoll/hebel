@@ -166,6 +166,21 @@ def _clamp(v: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, v))
 
 
+_METER_BLOCKS = " ▁▂▃▄▅▆▇█"
+
+
+def _mic_meter(level: float, width: int = 14) -> str:
+    """Compact RMS bar for the mic input, fixed `width`. Perceptual-ish scaling so
+    normal speech (~0.05 RMS) lands mid-bar; 1/8-block partials keep low levels
+    visible. Used only as an at-a-glance 'is the mic capturing?' readout."""
+    frac = min(1.0, max(0.0, level) ** 0.5 * 2.2)
+    units = frac * width
+    full = int(units)
+    if full >= width:
+        return "█" * width
+    return "█" * full + _METER_BLOCKS[int((units - full) * 8)] + " " * (width - full - 1)
+
+
 def _scroll(sel: int, top: int, avail: int, n: int) -> tuple[int, int]:
     """Scroll the knob list so the selected knob stays on screen. Returns the
     (top index, number visible) for a viewport of `avail` rows over `n` knobs."""
@@ -239,6 +254,7 @@ def tui_loop(stdscr, state: State, port: str, baud: int, fake: bool = False):
             aplm = state.autoplay_max
             mut = state.muted
             mica, micon = state.mic_available, state.mic_on
+            mic_lvl = state.mic_level
             afson = state.afs_on
             afs_notches = list(state.afs_notches)
             solo = set(state.solo)
@@ -321,7 +337,12 @@ def tui_loop(stdscr, state: State, port: str, baud: int, fake: bool = False):
         ksel = KNOB_DEFS[sel]
         _put(stdscr, frow, 0, f" {ksel.label.strip()}: {ksel.desc}",
              max_x, curses.A_BOLD)
-        _put(stdscr, frow + 2, 0, "live:", max_x)
+        if mica:
+            live = (f"live:   mic in [{_mic_meter(mic_lvl)}] {mic_lvl:.3f}"
+                    + ("" if micon else "  (mic off)"))
+        else:
+            live = "live:"
+        _put(stdscr, frow + 2, 0, live, max_x)
         _put(stdscr, frow + 3, 2,
              f"note={str(note) if note is not None else '--':>3}  "
              f"bend={bend:>+6}  freq={cf:>6.1f} Hz", max_x)

@@ -570,17 +570,20 @@ def make_audio_callback(state: State, with_input: bool = False):
             # Anti-Larsen, applied here so it protects BOTH the dry add and the reverb
             # send below (the reverb is the main feedback amplifier): an auto notch bank
             # nails ringing frequencies, then a few-Hz SSB shift breaks the loop's phase
-            # coherence. afs_notches is published for the TUI readout.
+            # coherence. Both stages live under afs_on (the 'L' toggle), so turning
+            # anti-Larsen off leaves the voice completely unprocessed -- the SSB shift
+            # detunes a sung voice audibly, so it must go off with the rest.
+            # afs_notches is published for the TUI readout.
             if afs is not None and afs_on:
                 if afs_freeze:
                     afs.freeze()
                 afs.set_params(afs_sensitivity, afs_max_depth, afs_max_notches)
                 voice = afs.process(voice)
                 state.afs_notches = afs.active_freqs()
+                if fshift is not None and mic_shift_hz > 0.0:
+                    voice = fshift.process(voice, mic_shift_hz)
             elif afs is not None:
                 state.afs_notches = []
-            if fshift is not None and mic_shift_hz > 0.0:
-                voice = fshift.process(voice, mic_shift_hz)
 
         # Wind reverb: a wet/dry crossfade on the wind only (unchanged when no mic).
         if reverb_mix > 0.0:
@@ -636,6 +639,9 @@ def make_audio_callback(state: State, with_input: bool = False):
             if status:
                 print(f"[audio] {status}", file=sys.stderr)
             mic = indata[:, 0] if indata.ndim == 2 and indata.shape[1] else indata.reshape(-1)
+            # Raw input level (pre-gate/EQ/gain) for the TUI's "mic in" meter, so it
+            # shows the device is delivering signal even when mic_gain/mic_send are 0.
+            state.mic_level = math.sqrt(float(np.mean(mic * mic))) if mic.size else 0.0
             _process(outdata, frames, mic)
     else:
         def callback(outdata, frames, time_info, status):
