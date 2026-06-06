@@ -32,6 +32,12 @@ stairville_dds_405_manual.pdf
 jesus_triste_vent_dramaturgie.md
 jesus_triste_texte_integral.txt
 notes.txt
+dramaturgie.md
+demande_dramaturgie.txt
+archive/
+
+# Exhibition kiosk deployment (install/session scripts, systemd unit) — local only
+kiosk/
 
 # Arduino toolchain for flashing the stream firmware (local, not versioned)
 .toolchain/
