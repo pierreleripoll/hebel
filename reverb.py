@@ -36,6 +36,8 @@ The public surface is unchanged: StereoReverb(sr) and process(dry, room, damping
 -> wet (frames, 2). room 0..1 sets the decay length (RT60), damping 0..1 the
 high-frequency darkness of the tail, exactly as before.
 """
+import math
+
 import numpy as np
 from scipy.signal import lfilter
 
@@ -67,6 +69,16 @@ _ER_HEADROOM = 8192
 _RT60_MIN, _RT60_MAX = 0.5, 8.0
 _DAMP_MAX = 0.72            # damping 0..1 -> feedback lowpass coef 0.._DAMP_MAX
 
+# Bass bloom: a low-shelf in the feedback that makes the low end ring LONGER than
+# the broadband tail -- the warm low-mid bloom of a real stone room (the damping
+# lowpass already darkens the highs; this lifts the lows the other way). Below
+# _SHELF_FC the per-line decay gain g is raised to g**(1/(1+k)): since g < 1 the
+# result is a higher gain that is still < 1 (so the loop stays stable at every
+# frequency, LTI), and the low-band RT60 becomes exactly (1+k)x the broadband RT60.
+# bass 0 -> k=0 -> the shelf adds exactly nothing (identical to the pre-bloom reverb).
+_SHELF_FC = 300.0          # crossover: lows below this get the longer decay
+_BASS_MAX = 0.6            # bass 1.0 -> low-band RT60 up to +60% longer than broadband
+
 _IN_GAIN = 0.18            # input injected into every line
 _WET_MAKEUP = 1.7         # so a fully-wet mix sits near the dry's loudness (tuned)
 
@@ -96,6 +108,9 @@ class StereoReverb:
         self.bufs = [np.zeros(d) for d in self.delays]
         self.pos = [0] * _N
         self.damp_zi = [np.zeros(1) for _ in range(_N)]
+        # Per-line crossover lowpass state for the bass-bloom shelf (see process()).
+        self.shelf_zi = [np.zeros(1) for _ in range(_N)]
+        self.shelf_c = math.exp(-2.0 * math.pi * _SHELF_FC / sr)  # one-pole LP coef
         self.H = _hadamard(_N)
 
         # Output decorrelation: two distinct Hadamard sign rows tap the line outputs
@@ -118,16 +133,26 @@ class StereoReverb:
         # inside a sub-block (lets the whole sub-block vectorize).
         self.max_sub = max(1, min(self.delays) - 1)
 
-    def process(self, dry: np.ndarray, room: float, damping: float) -> np.ndarray:
-        """dry: (frames, 2). Returns wet (frames, 2)."""
+    def process(self, dry: np.ndarray, room: float, damping: float,
+                bass: float = 0.0) -> np.ndarray:
+        """dry: (frames, 2). Returns wet (frames, 2). bass 0..1 lengthens the
+        low-frequency tail (warm bloom); 0 = neutral (identical to no bloom)."""
         frames = dry.shape[0]
         room = float(np.clip(room, 0.0, 1.0))
         damping = float(np.clip(damping, 0.0, 1.0))
+        bass = float(np.clip(bass, 0.0, 1.0))
 
         rt60 = _RT60_MIN * (_RT60_MAX / _RT60_MIN) ** room
         delays = np.asarray(self.delays, dtype=np.float64)
         g = 10.0 ** (-3.0 * delays / (rt60 * self.sr))   # Jot per-line decay gains
         damp1 = _DAMP_MAX * damping
+        # Per-line bass-bloom shelf boost: raise the low-frequency decay gain from g to
+        # g**(1/kbass) (kbass >= 1), so the low-band RT60 is kbass x the broadband one.
+        # g < 1 -> g**(1/kbass) is larger but still < 1, so the loop stays stable with no
+        # hard cap. bj is the shelf's DC boost relative to the broadband gain g.
+        kbass = 1.0 + _BASS_MAX * bass
+        bj = g ** (1.0 / kbass - 1.0) if bass > 0.0 else None  # per-line DC boost (>= 1)
+        shelf_c = self.shelf_c
 
         # --- pre-delay + early reflections (feed-forward, whole block at once) ---
         mono = (dry[:, 0] + dry[:, 1]) * 0.5
@@ -162,6 +187,13 @@ class StereoReverb:
                 douts[:, j] = o
                 ds, self.damp_zi[j] = lfilter([1.0 - damp1], [1.0, -damp1], o,
                                               zi=self.damp_zi[j])
+                if bj is not None:
+                    # low-shelf as a parallel add: ds + (Bj-1) * lowpass(ds). Unity at
+                    # HF (shelf vanishes), boost Bj at DC -> lows decay slower. Zero at
+                    # bass=0 since Bj=1, so this is bit-identical to the plain tail.
+                    lo, self.shelf_zi[j] = lfilter([1.0 - shelf_c], [1.0, -shelf_c], ds,
+                                                   zi=self.shelf_zi[j])
+                    ds = ds + (bj[j] - 1.0) * lo
                 damped[:, j] = ds * g[j]
 
             fb = damped @ self.H                          # orthonormal energy scatter

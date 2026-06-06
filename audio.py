@@ -257,6 +257,7 @@ def make_audio_callback(state: State, with_input: bool = False):
             reverb_mix = state.reverb_mix
             reverb_room = state.reverb_room
             reverb_damping = state.reverb_damping
+            reverb_bass = state.reverb_bass
             wind_gain = state.wind_gain
             subsonic_hp_hz = state.subsonic_hp_hz
             mic_gain = state.mic_gain
@@ -639,7 +640,7 @@ def make_audio_callback(state: State, with_input: bool = False):
 
         # Wind reverb: a wet/dry crossfade on the wind only (unchanged when no mic).
         if reverb_mix > 0.0:
-            wet = reverb.process(sat, reverb_room, reverb_damping)
+            wet = reverb.process(sat, reverb_room, reverb_damping, reverb_bass)
             out = sat * (1.0 - reverb_mix) + wet * reverb_mix
         else:
             out = sat

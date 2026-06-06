@@ -96,6 +96,8 @@ KNOB_DEFS = MACROS + [
          "Taille/duree de la reverb : 0 = petite piece, 1 = longue cathedrale"),
     Knob("reverb damp ", "reverb_damping",0.0,   1.0,   0.05, "{:>6.2f}   ",
          "Amortissement des aigus dans la queue : 0 = brillant, 1 = sombre/feutre"),
+    Knob("reverb bass ", "reverb_bass",   0.0,   1.0,   0.05, "{:>6.2f}   ",
+         "Chaleur de la reverb : les graves resonnent plus longtemps (floraison de pierre). 0 = neutre, 1 = chaleur max"),
     Knob("wind gain   ", "wind_gain",     0.0,   4.0,   0.1,  "{:>6.2f}   ",
          "Volume global du vent/theremin (n'affecte PAS le micro ni sa reverb) : 1 = unite, >1 amplifie"),
     Knob("sub HP cut  ", "subsonic_hp_hz", 20.0, 250.0,  5.0,  "{:>6.0f} Hz",

@@ -14,7 +14,7 @@ from config import (
     ORGAN_FALL_S, ORGAN_HOLD, ORGAN_LEVEL, ORGAN_NOTE, ORGAN_OCTAVE, ORGAN_RISE_S, ORGAN_THRESHOLD,
     MIC_DAMPING, MIC_EQ_BANDS, MIC_GAIN, MIC_GATE, MIC_ROOM, MIC_SEND,
     ORGAN_WIND, Q_DRIFT_DEPTH, Q_DRIFT_TAU_S, RELEASE_S,
-    REVERB_DAMPING, REVERB_MIX, REVERB_ROOM,
+    REVERB_BASS, REVERB_DAMPING, REVERB_MIX, REVERB_ROOM,
     STEREO_WIDTH, STORM, STREAM_PITCH_FULL, STREAM_VOL_FULL, SUBSONIC_HP_HZ,
     WIND_GAIN, TREM_DEPTH, TREM_PITCH, TREM_RATE, VOL_CURVE,
 )
@@ -115,6 +115,7 @@ class State:
         self.reverb_mix = REVERB_MIX        # wet/dry blend (0 = off)
         self.reverb_room = REVERB_ROOM      # decay length / room size
         self.reverb_damping = REVERB_DAMPING  # high-freq damping of the tail
+        self.reverb_bass = REVERB_BASS        # low-end bloom: lows ring longer (0 = neutral)
         # master gain on the wind bus only (post-drive/reverb, pre-mic), so the wind
         # can be balanced against the sung voice without touching the mic level/reverb.
         self.wind_gain = WIND_GAIN

@@ -13,6 +13,7 @@
   "gust_depth": 0.29999999999999966,
   "gust_tau_s": 2.6000000000000005,
   "gust_layers": 4.0,
+  "eolian_depth": 0.5,
   "q_drift_depth": 0.15,
   "q_drift_tau_s": 2.0,
   "drive": 0.5,

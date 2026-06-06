@@ -224,6 +224,10 @@ STEREO_WIDTH = 0.6
 REVERB_MIX = 0.25          # wet/dry blend: 0 = dry only (off), 1 = fully wet
 REVERB_ROOM = 0.7          # room size / decay length: 0 = small/tight, 1 = long hall
 REVERB_DAMPING = 0.5       # high-frequency damping in the tail: 0 = bright, 1 = dark
+# Bass bloom: makes the low end ring longer than the broadband tail (the warm low-mid
+# bloom of a stone room). A low-shelf inside the FDN feedback, hard-capped so the loop
+# stays stable. 0 = neutral (no bloom, identical to before); 1 = strongest warmth.
+REVERB_BASS = 0.0
 
 # Master gain on the wind/theremin bus only (after drive + its reverb, BEFORE the
 # sung-voice mic joins), so the wind can be boosted or trimmed relative to the mic
