@@ -35,10 +35,14 @@
   "reverb_damping": 0.0,
   "wind_gain": 2.000000000000001,
   "mic_gain": 0.0,
-  "mic_send": 0.0,
-  "mic_room": 0.44999999999999984,
-  "mic_damping": 1.0,
-  "mic_gate": 0.0,
+  "mic_send": 1.4500000000000006,
+  "mic_room": 0.8999999999999999,
+  "mic_damping": 0.10000000000000002,
+  "mic_gate": 0.005,
+  "afs_sensitivity": 0.49999999999999994,
+  "afs_max_depth": 18.0,
+  "afs_max_notches": 8.0,
+  "mic_shift_hz": 3.0,
   "mic_eq1_fc": 160.0,
   "mic_eq1_q": 0.5,
   "mic_eq1_gain": -6.5,
@@ -61,5 +65,6 @@
   "use_fifth": false,
   "third_mode": 0,
   "organ_mode": true,
-  "spatial_mode": false
+  "spatial_mode": false,
+  "afs_on": true
 }
