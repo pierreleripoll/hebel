@@ -25,9 +25,10 @@ Wire it up in theremin_wind.py alongside the DMX thread, e.g.:
 where `stop` is a threading.Event set on shutdown, and `args.dashboard_url`
 defaults to "http://localhost:8000/theremin-live".
 
-The two values map straight onto the dashboard contract:
+The values map straight onto the dashboard contract:
     right antenna -> frequency  = state.cur_freq    (smoothed pitch, Hz)
     left  antenna -> volume     = state.sound_level (gated output amplitude, 0..1)
+    sung voice    -> mic        = state.mic_level    (raw input RMS, 0..1; 0 without --mic)
 """
 import json
 import sys
@@ -61,10 +62,12 @@ def push_loop(state, url="http://localhost:8000/theremin-live", stop=None, debug
             freq = state.cur_freq
             vol = state.sound_level
             fan = bool(state.dmx_on)
+            mic = state.mic_level  # raw sung-voice RMS (0..1), only non-zero with --mic
         payload = {
             "frequency": float(freq),
             "volume": max(0.0, min(1.0, float(vol))),
             "fan_on": fan and vol > SOUND_EPS,
+            "mic": max(0.0, min(1.0, float(mic))),
         }
         try:
             _post(url, payload, timeout=0.4)
