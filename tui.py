@@ -191,11 +191,36 @@ def _put(stdscr, y: int, x: int, text: str, width: int, attr: int = 0):
 
 def tui_loop(stdscr, state: State, port: str, baud: int, fake: bool = False):
     import curses
+    import os
 
     import presets
     curses.curs_set(0)
     stdscr.nodelay(True)
     stdscr.timeout(100)  # 10 Hz redraw
+
+    # Fake mode without a touchpad: drive fake_xy from the terminal mouse. Holding
+    # the right button is "finger down" (X over the window -> freq, Y -> volume,
+    # top = loud like the trackpad); releasing it lifts the finger (amp -> 0).
+    # mousemask alone only gives press/release on most terminals -- ncurses doesn't
+    # request motion reporting, so a drag stays silent. We additionally force xterm
+    # "button-event tracking" (mode 1002: report motion while a button is held) by
+    # writing the escape sequence straight to the tty (fd 1; stdout is redirected to
+    # a log file while the TUI runs). endwin won't undo a mode we set ourselves, so
+    # we turn it back off when the loop exits, or stray clicks garble the shell.
+    mouse_on = fake
+    right_held = False
+    _MOUSE_RELEASE = (curses.BUTTON1_RELEASED | curses.BUTTON2_RELEASED
+                      | curses.BUTTON3_RELEASED)
+    if mouse_on:
+        curses.mousemask(curses.ALL_MOUSE_EVENTS | curses.REPORT_MOUSE_POSITION)
+        try:
+            curses.mouseinterval(0)  # report motion immediately, don't wait to resolve clicks
+        except curses.error:
+            pass
+        try:
+            os.write(1, b"\033[?1002h")  # enable button-event (drag) tracking
+        except OSError:
+            pass
 
     KNOBS_TOP = 6
     FOOTER_H = 8  # desc + blank + live + note + amp + blank + help (+1 gap above)
@@ -333,6 +358,27 @@ def tui_loop(stdscr, state: State, port: str, baud: int, fake: bool = False):
             break
         if key == -1:
             continue
+        if mouse_on and key == curses.KEY_MOUSE:
+            try:
+                _id, mx, my, _z, bstate = curses.getmouse()
+            except curses.error:
+                continue
+            # In legacy mouse encoding a release doesn't say which button it was, so
+            # ncurses may flag it as BUTTON1_RELEASED even though the right button
+            # was held. Treat any release as "finger up" -- in fake mode only the
+            # right button is used to play, so there's nothing to confuse it with.
+            if bstate & curses.BUTTON3_PRESSED:
+                right_held = True
+            elif bstate & _MOUSE_RELEASE:
+                right_held = False
+                with state.lock:
+                    state.target_amp = 0.0
+            if right_held:
+                x_norm = mx / max(1, max_x - 1)
+                y_norm = 1.0 - my / max(1, max_y - 1)  # top of the terminal = loud
+                with state.lock:
+                    state.fake_xy(x_norm, y_norm)
+            continue
         if key in (ord("q"), ord("Q"), 27):  # q or ESC
             break
         if key in (ord("w"), ord("W")):  # save knobs over the preset file
@@ -392,3 +438,9 @@ def tui_loop(stdscr, state: State, port: str, baud: int, fake: bool = False):
                 # macro attrs (brightness, whistle) are properties that fan out
                 # to fine knobs via their setter — no explicit apply_X needed.
                 setattr(state, k.attr, _clamp(getattr(state, k.attr) + delta, k.lo, k.hi))
+
+    if mouse_on:
+        try:
+            os.write(1, b"\033[?1002l")  # stop drag tracking so the shell isn't garbled
+        except OSError:
+            pass

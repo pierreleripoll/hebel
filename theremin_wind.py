@@ -85,7 +85,9 @@ def main():
                     help="start in spatial mode: pitch antenna pans the wind L↔R "
                          "(toggle live with 's'); wind pitch becomes a fixed knob")
     ap.add_argument("--fake", action="store_true",
-                    help="trackpad fake mode (no theremin needed): touchpad X = freq, Y = volume")
+                    help="trackpad fake mode (no theremin needed): touchpad X = freq, Y = volume. "
+                         "If no touchpad is found, drive it from the TUI with the mouse: hold the "
+                         "right button and move (X = freq, Y = volume; release = silence)")
     ap.add_argument("--autoplay", action="store_true",
                     help="demo mode (no theremin needed): a background thread plays the synth "
                          "for you with slow random wind gestures (toggle live with 'a')")
@@ -140,23 +142,32 @@ def main():
 
     sim = False  # True only when no theremin is present and we fall back to a
     # hardware-less autoplay demo (autoplay then drives everything).
+    tpad = None
     if args.fake:
+        # Fake input has two sources: an evdev touchpad (a real pad surface) and the
+        # terminal mouse (hold the right button and drag over the TUI -- handled in
+        # tui_loop). A missing/unreadable touchpad is no longer fatal: we fall back to
+        # mouse-only fake input, which just needs the curses TUI to be up.
         try:
             from trackpad import open_touchpad, trackpad_loop
             tpad = open_touchpad(args.trackpad_dev)
+            port = f"{tpad.path}  [{tpad.name}]"
         except ImportError:
-            sys.exit("--fake needs the 'evdev' package: uv pip install --python .venv/bin/python evdev")
+            print("[fake] evdev not installed -- touchpad off, using the terminal mouse "
+                  "(right-drag). 'uv pip install --python .venv/bin/python evdev' for the pad.",
+                  file=sys.stderr)
+            port = "terminal mouse (right-drag)"
         except PermissionError:
-            sys.exit(
-                "permission denied opening touchpad. Join the 'input' group:\n"
-                "  sudo usermod -aG input $USER   (then log out / log back in)"
-            )
+            print("[fake] touchpad unreadable (join the 'input' group: sudo usermod -aG input "
+                  "$USER) -- using the terminal mouse (right-drag) instead.", file=sys.stderr)
+            port = "terminal mouse (right-drag)"
         except FileNotFoundError:
-            sys.exit(
-                "no touchpad found. Either pass --trackpad-dev /dev/input/eventN, "
-                "or join the 'input' group: sudo usermod -aG input $USER  (then re-login)"
-            )
-        port = f"{tpad.path}  [{tpad.name}]"
+            print("[fake] no touchpad found -- using the terminal mouse (right-drag). "
+                  "Pass --trackpad-dev /dev/input/eventN to force a pad.", file=sys.stderr)
+            port = "terminal mouse (right-drag)"
+        if tpad is None and (args.no_tui or args.debug):
+            sys.exit("--fake without a touchpad needs the TUI for mouse input; "
+                     "drop --no-tui/--debug, or plug in a readable touchpad.")
     else:
         # Open a real theremin even with --autoplay/--maxautoplay: autoplay is a
         # background gesture generator gated by state.autoplay_on, so the live
@@ -197,10 +208,12 @@ def main():
     # Input source. A real theremin is wired up whenever one is present (even in
     # autoplay) so toggling autoplay off hands control back to it; `sim` is set only
     # when no theremin was found and we fell back to a hardware-less autoplay demo.
-    if args.fake:
+    if args.fake and tpad is not None:
         input_thread = threading.Thread(
             target=trackpad_loop, args=(state, tpad, args.grab), daemon=True
         )
+    elif args.fake:
+        input_thread = None  # mouse-only fake input; the TUI reads the mouse directly
     elif sim:
         input_thread = None  # no theremin; autoplay is the only input
     else:
