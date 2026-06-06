@@ -54,7 +54,7 @@ INERTIA_MAX_ADD_S = 1.2      # extra spin-up time constant added at full inertia
 CALIB_STARTUP_DELAY_S = 2.0   # silence + wait this long after launch, then auto-sample
 CALIB_SAMPLE_S = 1.5          # how long to watch the resting reading while sampling
 REST_AMP_MARGIN = 0.07        # volume within this of the resting max still counts as rest
-REST_NOTE_MARGIN = 3.0        # note within this many semitones of the resting low = rest
+REST_NOTE_MARGIN = 5.0        # note within this many semitones of the resting low = rest
 
 # Auto-recalibration. The theremin drifts as it warms up and with the room, so a
 # rest corner sampled once goes stale and the idle wind creeps back -- and nobody
