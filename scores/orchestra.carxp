@@ -1,0 +1,438 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE CARLA-PROJECT>
+<CARLA-PROJECT VERSION='2.5'>
+ <EngineSettings>
+  <ForceStereo>true</ForceStereo>
+  <PreferPluginBridges>false</PreferPluginBridges>
+  <PreferUiBridges>true</PreferUiBridges>
+  <UIsAlwaysOnTop>true</UIsAlwaysOnTop>
+  <MaxParameters>200</MaxParameters>
+  <UIBridgesTimeout>4000</UIBridgesTimeout>
+ </EngineSettings>
+
+ <Transport>
+  <BeatsPerMinute>120</BeatsPerMinute>
+ </Transport>
+
+ <!-- 1st-violin-SEC-staccato -->
+ <Plugin>
+  <Info>
+   <Type>SFZ</Type>
+   <Name>1st-violin-SEC-staccato</Name>
+   <Filename>/mnt/data/Documents/Code/theremin/Virtual-Playing-Orchestra3/Strings/1st-violin-SEC-staccato.sfz</Filename>
+  </Info>
+
+  <Data>
+   <Active>Yes</Active>
+   <ControlChannel>1</ControlChannel>
+   <Options>0x0</Options>
+  </Data>
+ </Plugin>
+
+ <!-- 1st-violin-SEC-sustain -->
+ <Plugin>
+  <Info>
+   <Type>SFZ</Type>
+   <Name>1st-violin-SEC-sustain</Name>
+   <Filename>/mnt/data/Documents/Code/theremin/Virtual-Playing-Orchestra3/Strings/1st-violin-SEC-sustain.sfz</Filename>
+  </Info>
+
+  <Data>
+   <Active>Yes</Active>
+   <ControlChannel>1</ControlChannel>
+   <Options>0x0</Options>
+  </Data>
+ </Plugin>
+
+ <!-- 2nd-violin-SEC-staccato -->
+ <Plugin>
+  <Info>
+   <Type>SFZ</Type>
+   <Name>2nd-violin-SEC-staccato</Name>
+   <Filename>/mnt/data/Documents/Code/theremin/Virtual-Playing-Orchestra3/Strings/2nd-violin-SEC-staccato.sfz</Filename>
+  </Info>
+
+  <Data>
+   <Active>Yes</Active>
+   <ControlChannel>1</ControlChannel>
+   <Options>0x0</Options>
+  </Data>
+ </Plugin>
+
+ <!-- 2nd-violin-SEC-sustain -->
+ <Plugin>
+  <Info>
+   <Type>SFZ</Type>
+   <Name>2nd-violin-SEC-sustain</Name>
+   <Filename>/mnt/data/Documents/Code/theremin/Virtual-Playing-Orchestra3/Strings/2nd-violin-SEC-sustain.sfz</Filename>
+  </Info>
+
+  <Data>
+   <Active>Yes</Active>
+   <ControlChannel>1</ControlChannel>
+   <Options>0x0</Options>
+  </Data>
+ </Plugin>
+
+ <!-- viola-SEC-staccato -->
+ <Plugin>
+  <Info>
+   <Type>SFZ</Type>
+   <Name>viola-SEC-staccato</Name>
+   <Filename>/mnt/data/Documents/Code/theremin/Virtual-Playing-Orchestra3/Strings/viola-SEC-staccato.sfz</Filename>
+  </Info>
+
+  <Data>
+   <Active>Yes</Active>
+   <ControlChannel>1</ControlChannel>
+   <Options>0x0</Options>
+  </Data>
+ </Plugin>
+
+ <!-- viola-SEC-sustain -->
+ <Plugin>
+  <Info>
+   <Type>SFZ</Type>
+   <Name>viola-SEC-sustain</Name>
+   <Filename>/mnt/data/Documents/Code/theremin/Virtual-Playing-Orchestra3/Strings/viola-SEC-sustain.sfz</Filename>
+  </Info>
+
+  <Data>
+   <Active>Yes</Active>
+   <ControlChannel>1</ControlChannel>
+   <Options>0x0</Options>
+  </Data>
+ </Plugin>
+
+ <!-- cello-SEC-staccato -->
+ <Plugin>
+  <Info>
+   <Type>SFZ</Type>
+   <Name>cello-SEC-staccato</Name>
+   <Filename>/mnt/data/Documents/Code/theremin/Virtual-Playing-Orchestra3/Strings/cello-SEC-staccato.sfz</Filename>
+  </Info>
+
+  <Data>
+   <Active>Yes</Active>
+   <ControlChannel>1</ControlChannel>
+   <Options>0x0</Options>
+  </Data>
+ </Plugin>
+
+ <!-- cello-SEC-sustain -->
+ <Plugin>
+  <Info>
+   <Type>SFZ</Type>
+   <Name>cello-SEC-sustain</Name>
+   <Filename>/mnt/data/Documents/Code/theremin/Virtual-Playing-Orchestra3/Strings/cello-SEC-sustain.sfz</Filename>
+  </Info>
+
+  <Data>
+   <Active>Yes</Active>
+   <ControlChannel>1</ControlChannel>
+   <Options>0x0</Options>
+  </Data>
+ </Plugin>
+
+ <!-- bass-SEC-staccato -->
+ <Plugin>
+  <Info>
+   <Type>SFZ</Type>
+   <Name>bass-SEC-staccato</Name>
+   <Filename>/mnt/data/Documents/Code/theremin/Virtual-Playing-Orchestra3/Strings/bass-SEC-staccato.sfz</Filename>
+  </Info>
+
+  <Data>
+   <Active>Yes</Active>
+   <ControlChannel>1</ControlChannel>
+   <Options>0x0</Options>
+  </Data>
+ </Plugin>
+
+ <!-- bass-SEC-sustain -->
+ <Plugin>
+  <Info>
+   <Type>SFZ</Type>
+   <Name>bass-SEC-sustain</Name>
+   <Filename>/mnt/data/Documents/Code/theremin/Virtual-Playing-Orchestra3/Strings/bass-SEC-sustain.sfz</Filename>
+  </Info>
+
+  <Data>
+   <Active>Yes</Active>
+   <ControlChannel>1</ControlChannel>
+   <Options>0x0</Options>
+  </Data>
+ </Plugin>
+
+ <!-- french-horn-SEC-staccato -->
+ <Plugin>
+  <Info>
+   <Type>SFZ</Type>
+   <Name>french-horn-SEC-staccato</Name>
+   <Filename>/mnt/data/Documents/Code/theremin/Virtual-Playing-Orchestra3/Brass/french-horn-SEC-staccato.sfz</Filename>
+  </Info>
+
+  <Data>
+   <Active>Yes</Active>
+   <ControlChannel>1</ControlChannel>
+   <Options>0x0</Options>
+  </Data>
+ </Plugin>
+
+ <!-- french-horn-SEC-sustain -->
+ <Plugin>
+  <Info>
+   <Type>SFZ</Type>
+   <Name>french-horn-SEC-sustain</Name>
+   <Filename>/mnt/data/Documents/Code/theremin/Virtual-Playing-Orchestra3/Brass/french-horn-SEC-sustain.sfz</Filename>
+  </Info>
+
+  <Data>
+   <Active>Yes</Active>
+   <ControlChannel>1</ControlChannel>
+   <Options>0x0</Options>
+  </Data>
+ </Plugin>
+
+ <!-- trumpet-SEC-staccato -->
+ <Plugin>
+  <Info>
+   <Type>SFZ</Type>
+   <Name>trumpet-SEC-staccato</Name>
+   <Filename>/mnt/data/Documents/Code/theremin/Virtual-Playing-Orchestra3/Brass/trumpet-SEC-staccato.sfz</Filename>
+  </Info>
+
+  <Data>
+   <Active>Yes</Active>
+   <ControlChannel>1</ControlChannel>
+   <Options>0x0</Options>
+  </Data>
+ </Plugin>
+
+ <!-- trumpet-SEC-sustain -->
+ <Plugin>
+  <Info>
+   <Type>SFZ</Type>
+   <Name>trumpet-SEC-sustain</Name>
+   <Filename>/mnt/data/Documents/Code/theremin/Virtual-Playing-Orchestra3/Brass/trumpet-SEC-sustain.sfz</Filename>
+  </Info>
+
+  <Data>
+   <Active>Yes</Active>
+   <ControlChannel>1</ControlChannel>
+   <Options>0x0</Options>
+  </Data>
+ </Plugin>
+
+ <!-- oboe-SEC-staccato -->
+ <Plugin>
+  <Info>
+   <Type>SFZ</Type>
+   <Name>oboe-SEC-staccato</Name>
+   <Filename>/mnt/data/Documents/Code/theremin/Virtual-Playing-Orchestra3/Woodwinds/oboe-SEC-staccato.sfz</Filename>
+  </Info>
+
+  <Data>
+   <Active>Yes</Active>
+   <ControlChannel>1</ControlChannel>
+   <Options>0x0</Options>
+  </Data>
+ </Plugin>
+
+ <!-- oboe-SEC-sustain -->
+ <Plugin>
+  <Info>
+   <Type>SFZ</Type>
+   <Name>oboe-SEC-sustain</Name>
+   <Filename>/mnt/data/Documents/Code/theremin/Virtual-Playing-Orchestra3/Woodwinds/oboe-SEC-sustain.sfz</Filename>
+  </Info>
+
+  <Data>
+   <Active>Yes</Active>
+   <ControlChannel>1</ControlChannel>
+   <Options>0x0</Options>
+  </Data>
+ </Plugin>
+
+ <!-- bassoon-SEC-staccato -->
+ <Plugin>
+  <Info>
+   <Type>SFZ</Type>
+   <Name>bassoon-SEC-staccato</Name>
+   <Filename>/mnt/data/Documents/Code/theremin/Virtual-Playing-Orchestra3/Woodwinds/bassoon-SEC-staccato.sfz</Filename>
+  </Info>
+
+  <Data>
+   <Active>Yes</Active>
+   <ControlChannel>1</ControlChannel>
+   <Options>0x0</Options>
+  </Data>
+ </Plugin>
+
+ <!-- bassoon-SEC-sustain -->
+ <Plugin>
+  <Info>
+   <Type>SFZ</Type>
+   <Name>bassoon-SEC-sustain</Name>
+   <Filename>/mnt/data/Documents/Code/theremin/Virtual-Playing-Orchestra3/Woodwinds/bassoon-SEC-sustain.sfz</Filename>
+  </Info>
+
+  <Data>
+   <Active>Yes</Active>
+   <ControlChannel>1</ControlChannel>
+   <Options>0x0</Options>
+  </Data>
+ </Plugin>
+
+ <!-- flute-SEC-staccato -->
+ <Plugin>
+  <Info>
+   <Type>SFZ</Type>
+   <Name>flute-SEC-staccato</Name>
+   <Filename>/mnt/data/Documents/Code/theremin/Virtual-Playing-Orchestra3/Woodwinds/flute-SEC-staccato.sfz</Filename>
+  </Info>
+
+  <Data>
+   <Active>Yes</Active>
+   <ControlChannel>1</ControlChannel>
+   <Options>0x0</Options>
+  </Data>
+ </Plugin>
+
+ <!-- flute-SEC-sustain -->
+ <Plugin>
+  <Info>
+   <Type>SFZ</Type>
+   <Name>flute-SEC-sustain</Name>
+   <Filename>/mnt/data/Documents/Code/theremin/Virtual-Playing-Orchestra3/Woodwinds/flute-SEC-sustain.sfz</Filename>
+  </Info>
+
+  <Data>
+   <Active>Yes</Active>
+   <ControlChannel>1</ControlChannel>
+   <Options>0x0</Options>
+  </Data>
+ </Plugin>
+
+ <!-- clarinet-SEC-staccato -->
+ <Plugin>
+  <Info>
+   <Type>SFZ</Type>
+   <Name>clarinet-SEC-staccato</Name>
+   <Filename>/mnt/data/Documents/Code/theremin/Virtual-Playing-Orchestra3/Woodwinds/clarinet-SEC-staccato.sfz</Filename>
+  </Info>
+
+  <Data>
+   <Active>Yes</Active>
+   <ControlChannel>1</ControlChannel>
+   <Options>0x0</Options>
+  </Data>
+ </Plugin>
+
+ <!-- clarinet-SEC-sustain -->
+ <Plugin>
+  <Info>
+   <Type>SFZ</Type>
+   <Name>clarinet-SEC-sustain</Name>
+   <Filename>/mnt/data/Documents/Code/theremin/Virtual-Playing-Orchestra3/Woodwinds/clarinet-SEC-sustain.sfz</Filename>
+  </Info>
+
+  <Data>
+   <Active>Yes</Active>
+   <ControlChannel>1</ControlChannel>
+   <Options>0x0</Options>
+  </Data>
+ </Plugin>
+
+ <!-- GxZita_rev1-Stereo -->
+ <Plugin>
+  <Info>
+   <Type>LV2</Type>
+   <Name>Hall</Name>
+   <URI>http://guitarix.sourceforge.net/plugins/gx_zita_rev1_stereo#_zita_rev1_stereo</URI>
+  </Info>
+
+  <Data>
+   <Active>Yes</Active>
+   <ControlChannel>1</ControlChannel>
+   <Options>0x0</Options>
+
+   <Parameter>
+    <Index>0</Index>
+    <Name>LEVEL</Name>
+    <Symbol>level</Symbol>
+    <Value>0</Value>
+   </Parameter>
+
+   <Parameter>
+    <Index>1</Index>
+    <Name>EQ2_FREQ</Name>
+    <Symbol>EQ2_FREQ</Symbol>
+    <Value>1500</Value>
+   </Parameter>
+
+   <Parameter>
+    <Index>2</Index>
+    <Name>EQ1_LEVEL</Name>
+    <Symbol>EQ1_LEVEL</Symbol>
+    <Value>0</Value>
+   </Parameter>
+
+   <Parameter>
+    <Index>3</Index>
+    <Name>EQ1_FREQ</Name>
+    <Symbol>EQ1_FREQ</Symbol>
+    <Value>315</Value>
+   </Parameter>
+
+   <Parameter>
+    <Index>4</Index>
+    <Name>IN_DELAY</Name>
+    <Symbol>IN_DELAY</Symbol>
+    <Value>60</Value>
+   </Parameter>
+
+   <Parameter>
+    <Index>5</Index>
+    <Name>LOW_RT60</Name>
+    <Symbol>LOW_RT60</Symbol>
+    <Value>3</Value>
+   </Parameter>
+
+   <Parameter>
+    <Index>6</Index>
+    <Name>LF_X</Name>
+    <Symbol>LF_X</Symbol>
+    <Value>200</Value>
+   </Parameter>
+
+   <Parameter>
+    <Index>7</Index>
+    <Name>HF_DAMPING</Name>
+    <Symbol>HF_DAMPING</Symbol>
+    <Value>7000</Value>
+   </Parameter>
+
+   <Parameter>
+    <Index>8</Index>
+    <Name>MID_RT60</Name>
+    <Symbol>MID_RT60</Symbol>
+    <Value>2.29999995231628</Value>
+   </Parameter>
+
+   <Parameter>
+    <Index>9</Index>
+    <Name>DRY_WET_MIX</Name>
+    <Symbol>DRY_WET_MIX</Symbol>
+    <Value>0.319999992847443</Value>
+   </Parameter>
+
+   <Parameter>
+    <Index>10</Index>
+    <Name>EQ2_LEVEL</Name>
+    <Symbol>EQ2_LEVEL</Symbol>
+    <Value>0</Value>
+   </Parameter>
+  </Data>
+ </Plugin>
+</CARLA-PROJECT>

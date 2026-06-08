@@ -44,3 +44,6 @@ kiosk/
 
 # upstream hardware design files (not vendored; keep only the firmware Software/ subtree)
 OpenThereminV4/Electronics/
+
+# Virtual Playing Orchestra samples (large, downloaded separately)
+Virtual-Playing-Orchestra3/
