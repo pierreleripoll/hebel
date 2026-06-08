@@ -366,6 +366,13 @@ class CarlaApiBackend:
         sec = self.ch_to_section.get(chan)
         if sec is None:
             return  # channel dropped (e.g. harpsichord continuo) or not routed yet
+        # Retrigger of a still-sounding key (humanization can overlap two notes of
+        # the same channel+key): release the previous voice first so its later
+        # note-off can't be swallowed by this one's bookkeeping, leaking a stuck note.
+        prev = self._sounding.pop((chan, int(key)), None)
+        if prev is not None:
+            ppid, psch, pk = prev
+            self.h.send_midi_note(ppid, psch, pk, 0)
         art = self.stac_idx if (dur is not None and dur < ARTIC_THRESHOLD_S) else self.sus_idx
         pid = sec * self.n_artic + art
         sch = self._send_channel(chan)
@@ -533,11 +540,18 @@ class SfizzJackBackend:
         sec = self.ch_to_section.get(chan)
         if sec is None:
             return
+        # Retrigger of a still-sounding key (humanization can overlap two notes of
+        # the same channel+key): release the previous voice first so its later
+        # note-off can't be swallowed by this one's bookkeeping, leaking a stuck note.
+        prev = self._sounding.pop((chan, int(key)), None)
         art = self.stac_idx if (dur is not None and dur < ARTIC_THRESHOLD_S) else self.sus_idx
         inst = sec * self.n_artic + art
         sch = self._send_channel(chan)
         k = self._fold(sec, int(key))
         with self.lock:
+            if prev is not None:
+                pinst, psch, pk = prev
+                self.queues[pinst].append(bytes([0x80 | psch, pk, 0]))
             self.queues[inst].append(bytes([0x90 | sch, k, max(1, min(127, int(vel)))]))
         self._sounding[(chan, int(key))] = (inst, sch, k)
 
@@ -710,6 +724,7 @@ def orchestra_loop(state: State, score_path: str, stop_event, backend: FluidSynt
     tempo_mult = 1.0         # smoothed
     dyn = 0.0                # smoothed dynamics 0..1
     rubato_state = 0.0       # slow random-walk tempo wander (micro-rubato)
+    was_present = False      # edge-detect the play->hold transition (cut, don't drone)
     last_expr = {ch: -1 for ch in used_channels}  # last CC11 sent, to throttle
 
     last_wall = time.monotonic()
@@ -762,6 +777,14 @@ def orchestra_loop(state: State, score_path: str, stop_event, backend: FluidSynt
             tempo_target = 1.0
             dyn_target = 1.0
 
+        # Going play -> hold: cut the notes that are currently sounding. The playhead
+        # freezes below, so their note-offs (which lie in the frozen future) would
+        # never fire -- and VPO sustain samples loop, so a held note would drone /
+        # repeat forever even after the hand is gone. Resume re-attacks fresh notes.
+        if was_present and not present:
+            backend.all_notes_off()
+        was_present = present
+
         a_tempo = 1.0 - math.exp(-dt / TEMPO_TAU_S)
         a_dyn = 1.0 - math.exp(-dt / DYN_TAU_S)
         tempo_mult += (tempo_target - tempo_mult) * a_tempo
@@ -777,7 +800,10 @@ def orchestra_loop(state: State, score_path: str, stop_event, backend: FluidSynt
             norm = math.sqrt((2.0 - ra) / ra) if ra > 0 else 1.0
             rubato_mod = 1.0 + RUBATO_DEPTH * math.tanh(rubato_state * norm * 0.7)
 
-        playhead += dt * tempo_mult * rubato_mod
+        # Advance only while present: on hold the playhead must not creep, or the
+        # tempo_mult ritard tail would keep dispatching note-ons into the silence.
+        if present:
+            playhead += dt * tempo_mult * rubato_mod
 
         # Dispatch every event the playhead has reached.
         while idx < len(events) and events[idx][0] <= playhead:
