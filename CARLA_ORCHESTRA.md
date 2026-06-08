@@ -29,8 +29,10 @@ conductor (theremin / --fake / --auto)
     ▼  native JACK MIDI (notes + CC1), one port per instance
 22 × sfizz_jack            (11 sections × {staccato, sustain})
     │  round-robins, velocity crossfades, filters, CC1 swells
+    │  + stereo seating (CC10 pan) and per-section micro-detune (pitch-bend)
     ▼
-jalv: Zita hall reverb  ──▶  default audio output
+hall reverb  ──▶  default audio output
+   jconvolver + real IR (convolution) if available, else jalv Zita (algorithmic)
 ```
 
 - The conductor (`theremin_wind.py --orchestra … --sfizz`) runs under **`pw-jack`**
@@ -86,8 +88,13 @@ cmake --install build       # installs sfizz_jack to ~/.local/bin
 
 ### 3. Reverb, host tools, Python deps
 ```bash
-sudo apt install jalv          # hosts the hall reverb as a JACK client
+sudo apt install jalv          # hosts the Zita algorithmic reverb (fallback)
+sudo apt install jconvolver    # optional: real convolution-hall reverb (preferred)
 ```
+With `jconvolver` present, the backend automatically uses convolution against a
+real hall impulse response (`SfizzJackBackend.IR_PATH`, defaulting to gx_head's
+`greathall.wav`) and runs a parallel dry path; without it, it falls back to Zita.
+The status banner shows which (`... convolution reverb` vs `... zita reverb`).
 PipeWire with `pw-jack`/`pw-link`, and Carla, are also assumed present (Carla only
 for the fallback backend). Python deps incl. `JACK-Client` and `pyfluidsynth`:
 ```bash
@@ -128,10 +135,27 @@ See `ORCHESTRA_SECTIONS` / `PROGRAM_TO_SECTION` / `assign_sections` in
 - **Auto-conduct** (`--auto`) plays at the score's written tempo and full
   dynamics with no controller — the exhibition demo.
 
+### Naturalness touches (sfizz backend)
+- **Stereo seating** — each section is panned across the field (CC10) in a modern
+  audience layout: 1st violins far left through to basses on the right, woodwinds
+  across the centre, brass behind. Pans are moderate, so each SEC patch keeps its
+  own recorded width. See `SECTION_PAN`.
+- **Family-aware timing** — onset jitter and section drift are per-family
+  (`FAMILY_TIMING`): strings speak a touch late and loosely, brass/woodwinds
+  tighter, so strings sit behind the beat the way a real section does.
+- **Legato** — successive sustain-length notes in one voice ring slightly into the
+  next when nearly contiguous, so lyrical lines connect; staccato runs and repeated
+  pitches stay detached. `LEGATO_GAP_S` / `LEGATO_OVERLAP_S`.
+- **Micro-detune** — a few cents of per-section pitch offset (`SECTION_DETUNE_CENTS`)
+  so unisons aren't phase-locked; the gentle beating reads as ensemble warmth.
+
 ## Customizing
 - Sections / patches / ranges: `ORCHESTRA_SECTIONS` in `orchestra.py`.
 - Staccato↔sustain split point: `ARTIC_THRESHOLD_S`.
-- Reverb amount/decay: `SfizzJackBackend.REVERB_CONTROLS`.
+- Stereo seating: `SECTION_PAN`. Per-section tuning spread: `SECTION_DETUNE_CENTS`.
+- Section timing character: `FAMILY_TIMING`. Legato: `LEGATO_GAP_S`/`LEGATO_OVERLAP_S`.
+- Convolution IR and wet level: `SfizzJackBackend.IR_PATH` / `WET_GAIN`.
+- Zita fallback amount/decay: `SfizzJackBackend.REVERB_CONTROLS`.
 - Humanization amounts: `HUMANIZE_*` / `RUBATO_*` constants.
 
 ## Troubleshooting
@@ -142,8 +166,9 @@ See `ORCHESTRA_SECTIONS` / `PROGRAM_TO_SECTION` / `assign_sections` in
   (`pactl set-default-sink <analog-sink>`). `conduct.py` wires audio to whatever
   the default sink is *at launch*.
 - **`sfizz_jack not found`.** Build step 2 didn't install to `~/.local/bin`.
-- **Reverb missing / `jalv` errors.** `sudo apt install jalv`; logs at
-  `/tmp/sfizz_reverb.log`.
+- **Reverb missing / errors.** `sudo apt install jalv` (and optionally
+  `jconvolver` for the convolution path); logs at `/tmp/sfizz_reverb.log`. If
+  convolution is silent, check `IR_PATH` exists and is a 48 kHz stereo WAV.
 - **Sounds "reversed"/swelly on fast notes.** The sustain attack is being heard on
   too-short notes — lower `ARTIC_THRESHOLD_S` so more notes use staccato.
 - **Orphaned processes.** `pkill -f sfizz_jack; pkill -f 'jalv'`. Normal Ctrl-C via
