@@ -118,6 +118,41 @@ def main():
                          f"(on by default with --dmx, at DMX channel {DMX_LIGHT_CHANNEL})")
     ap.add_argument("--dmx-light-channel", type=int, default=DMX_LIGHT_CHANNEL,
                     help=f"projector base address (R; G/B/W follow) (default {DMX_LIGHT_CHANNEL})")
+    ap.add_argument("--orchestra", metavar="SCORE.mid",
+                    help="conduct mode: the theremin conducts a MIDI score through a "
+                         "fluidsynth soundfont instead of making wind. Pitch hand = tempo, "
+                         "volume hand = dynamics. Drives no audio stream (fluidsynth owns "
+                         "the output); test it with --autoplay or --fake (touchpad).")
+    ap.add_argument("--carla", action="store_true",
+                    help="orchestra mode: host Carla in-process and drive the VPO SFZ via "
+                         "Carla's API (the reliable path on PipeWire). Must run under pw-jack; "
+                         "conduct.py handles that and the audio routing. Dynamics ride velocity "
+                         "(the API can't send CC), so --articulation is forced to 'fixed'.")
+    ap.add_argument("--sfizz", action="store_true",
+                    help="orchestra mode: drive one sfizz_jack process per section/articulation "
+                         "over native JACK MIDI (highest fidelity -- round-robins, velocity "
+                         "crossfades, and CC1 dynamic swells). Must run under pw-jack; the backend "
+                         "spawns sfizz and wires audio to the default output itself.")
+    ap.add_argument("--midi-out", nargs="?", const="", default=None, metavar="PORT",
+                    help="orchestra mode: send MIDI to an external host (Carla/Reaper hosting "
+                         "a real sample library like Virtual Playing Orchestra) instead of the "
+                         "in-process fluidsynth. Bare --midi-out opens a virtual port the host "
+                         "connects to; pass a port-name substring to connect to it directly.")
+    ap.add_argument("--soundfont", default=None,
+                    help="GM soundfont for --orchestra (default: system default-GM.sf2)")
+    ap.add_argument("--orch-gain", type=float, default=0.6,
+                    help="fluidsynth master gain for --orchestra (default 0.6)")
+    ap.add_argument("--auto", action="store_true",
+                    help="orchestra mode: auto-conduct -- play the score at its written tempo and "
+                         "full dynamics with no controller (the exhibition demo). Still humanized.")
+    ap.add_argument("--no-humanize", action="store_true",
+                    help="orchestra mode: disable humanization (timing/velocity/length jitter, "
+                         "section drift, micro-rubato). Plays the score machine-perfect.")
+    ap.add_argument("--articulation", choices=("fixed", "score"), default="fixed",
+                    help="orchestra dynamics mapping. fixed (default): scale note velocity + "
+                         "ride CC11 expression -- for GM soundfonts / VPO Standard. score: leave "
+                         "the score's velocities intact (so the library reads them as articulation "
+                         "cues) and ride CC1 mod wheel for dynamics -- for VPO Performance.")
     ap.add_argument("--dashboard", action="store_true",
                     help="push live readings to the kiosk dashboard API")
     ap.add_argument("--dashboard-url", default="http://localhost:8000/theremin-live",
@@ -168,6 +203,9 @@ def main():
         if tpad is None and (args.no_tui or args.debug):
             sys.exit("--fake without a touchpad needs the TUI for mouse input; "
                      "drop --no-tui/--debug, or plug in a readable touchpad.")
+    elif args.auto:
+        # Auto-conduct ignores all input, so no theremin is required.
+        port, sim = "auto-conduct (ideal demo, no controller)", True
     else:
         # Open a real theremin even with --autoplay/--maxautoplay: autoplay is a
         # background gesture generator gated by state.autoplay_on, so the live
@@ -203,7 +241,7 @@ def main():
     state.muted = args.mute
     state.mic_available = args.mic
 
-    cb = make_audio_callback(state, with_input=args.mic)
+    cb = None if args.orchestra else make_audio_callback(state, with_input=args.mic)
 
     # Input source. A real theremin is wired up whenever one is present (even in
     # autoplay) so toggling autoplay off hands control back to it; `sim` is set only
@@ -242,6 +280,78 @@ def main():
         target=autoplay_loop, args=(state, autoplay_stop), daemon=True
     )
     autoplay_thread.start()
+
+    # Orchestra mode: fluidsynth owns the audio output, so there is no sounddevice
+    # stream and no wind TUI. The input/autoplay/calibrate threads above still run
+    # (they drive target_freq/target_amp), and the sequencer conducts the score from
+    # them. Test headless with --autoplay, or hands-on with --fake (a real touchpad).
+    if args.orchestra:
+        import os
+        import tempfile
+        from orchestra import (CarlaApiBackend, FluidSynthBackend, MidiOutBackend,
+                               SfizzJackBackend, orchestra_loop)
+
+        # Carla/sfizz spew harmless loader warnings to fds 1/2 (Carla loads plugins
+        # ASYNCHRONOUSLY, so an in-Python suppress window can't catch them all).
+        # Redirect both fds to a log for the whole session and keep the status line
+        # on a saved copy of stdout. Same trick the TUI uses.
+        status_out = sys.stdout
+        saved_out_fd = saved_err_fd = None
+        orch_log = None
+        if args.carla or args.sfizz:
+            log_path = os.path.join(tempfile.gettempdir(), "theremin_orchestra.log")
+            orch_log = open(log_path, "w", buffering=1)
+            status_out = os.fdopen(os.dup(1), "w", buffering=1)  # terminal, survives the redirect
+            saved_out_fd, saved_err_fd = os.dup(1), os.dup(2)
+            os.dup2(orch_log.fileno(), 1)
+            os.dup2(orch_log.fileno(), 2)
+
+        art_kwargs = ({"dyn_cc": 1, "scale_velocity": False}
+                      if args.articulation == "score" else {})
+        if args.sfizz:
+            vpo = os.path.join(os.path.dirname(__file__), "Virtual-Playing-Orchestra3")
+            backend = SfizzJackBackend(vpo)
+            art_kwargs = {"dyn_cc": 1}  # CC1 mod-wheel swell; velocity scaling stays on
+            print(f"[orchestra] sfizz warnings (harmless) -> {log_path}", file=status_out)
+        elif args.carla:
+            project = os.path.join(os.path.dirname(__file__), "scores", "orchestra.carxp")
+            backend = CarlaApiBackend(project)
+            art_kwargs = {}  # the Carla API can't send CC; dynamics ride velocity (fixed)
+            print(f"[orchestra] Carla warnings (harmless) -> {log_path}", file=status_out)
+        elif args.midi_out is not None:
+            backend = MidiOutBackend(port=args.midi_out or None)
+        else:
+            sf_kwargs = {"soundfont": args.soundfont} if args.soundfont else {}
+            backend = FluidSynthBackend(samplerate=SR, gain=args.orch_gain, **sf_kwargs)
+        print(f"[orchestra] conducting {args.orchestra}", file=status_out)
+        print(f"  output={backend.soundfont}  ({backend.driver})", file=status_out)
+        print("  pitch hand = tempo, volume hand = dynamics. ctrl-c to stop.", file=status_out)
+        orch_stop = threading.Event()
+        orch_thread = threading.Thread(
+            target=orchestra_loop, args=(state, args.orchestra, orch_stop, backend),
+            kwargs={"debug": args.debug, "humanize": not args.no_humanize,
+                    "auto": args.auto, "out": status_out, **art_kwargs},
+            daemon=True,
+        )
+        orch_thread.start()
+        try:
+            while True:
+                time.sleep(0.5)
+        except KeyboardInterrupt:
+            pass
+        orch_stop.set()
+        orch_thread.join(timeout=1.0)
+        backend.close()
+        autoplay_stop.set()
+        calib_stop.set()
+        print("\n[main] bye", file=status_out)
+        if saved_out_fd is not None:  # restore fds
+            os.dup2(saved_out_fd, 1)
+            os.dup2(saved_err_fd, 2)
+            os.close(saved_out_fd)
+            os.close(saved_err_fd)
+            orch_log.close()
+        return
 
     dmx_stop = threading.Event()
     dmx_thread = None
