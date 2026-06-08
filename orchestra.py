@@ -13,6 +13,7 @@ import contextlib
 import math
 import os
 import random
+import shutil
 import subprocess
 import sys
 import threading
@@ -152,13 +153,61 @@ SEQ_TICK_S = 0.004  # sequencer loop period (~250 Hz dispatch resolution)
 # scatter, sections drift apart, attacks and note lengths vary, and the pulse
 # breathes. These add that back; re-rolled each time the score loops so repeats
 # differ. Tuned subtle -- enough to feel alive, not sloppy.
-HUMANIZE_TIMING_S = 0.022   # per-note onset jitter (gaussian std, score-seconds)
-HUMANIZE_ENSEMBLE_S = 0.014  # per-channel onset drift, re-rolled each cycle (section looseness)
+# Per-note onset jitter and per-channel onset drift are now per-family (strings
+# loose, winds tight) -- see FAMILY_TIMING below. These two stay global:
 HUMANIZE_VEL = 7            # per-note velocity jitter (gaussian std). Also nudges VPO
                             # Performance between articulations (it reads velocity)
 HUMANIZE_DUR = 0.12         # fractional note-length jitter -- varies attack/release + articulation
 RUBATO_DEPTH = 0.05         # micro-tempo wander on top of the conducting (+/- fraction)
 RUBATO_TAU_S = 3.5          # rubato correlation time (slow breathing)
+
+# Stereo seating: per-section CC10 pan (0=hard left, 64=center, 127=hard right) --
+# a modern orchestra from the audience: 1st violins far left through to basses on
+# the right, woodwinds across the centre, brass behind. Moderate values keep each
+# SEC patch's own recorded width. (sfizz pans on CC10 by default and its
+# controllers are global per instance, so one message per instance seats it.)
+SECTION_PAN = {
+    "violin1": 38, "violin2": 54, "viola": 72, "cello": 86, "bass": 98,
+    "flute": 58, "oboe": 64, "clarinet": 70, "bassoon": 76,
+    "horn": 44, "trumpet": 82,
+}
+
+# Which family each section belongs to, and per-family onset character:
+# (mean lag s, onset-jitter std s, ensemble-drift std s). Strings speak a touch
+# late and loosely (a big bowed section); brass/woodwinds are tighter and more
+# precise. The *relative* lag is what reads as "strings behind the beat, winds on
+# top"; absolute values stay small. None = GM backends / unrouted channels.
+SECTION_FAMILY = {
+    "violin1": "strings", "violin2": "strings", "viola": "strings",
+    "cello": "strings", "bass": "strings",
+    "horn": "brass", "trumpet": "brass",
+    "oboe": "winds", "bassoon": "winds", "flute": "winds", "clarinet": "winds",
+}
+FAMILY_TIMING = {
+    "strings": (0.012, 0.026, 0.018),
+    "brass":   (0.005, 0.016, 0.011),
+    "winds":   (0.002, 0.013, 0.008),
+    None:      (0.006, 0.020, 0.012),
+}
+
+# Micro-detune: a few cents of per-section pitch offset (sent once as pitch-bend)
+# so unisons aren't phase-locked -- the gentle beating reads as ensemble warmth.
+# sfizz's default bend range is +/-2 semitones (200 cents).
+SECTION_DETUNE_CENTS = {
+    "violin1": -4, "violin2": 5, "viola": -3, "cello": 3, "bass": -2,
+    "flute": 4, "oboe": -5, "clarinet": 4, "bassoon": -3,
+    "horn": 2, "trumpet": -2,
+}
+PITCHBEND_CENTER = 8192
+PITCHBEND_PER_CENT = 8192 / 200.0
+
+# Legato: let a note ring LEGATO_OVERLAP_S into the next note of the same voice
+# when their gap is under LEGATO_GAP_S, so lyrical lines connect instead of
+# sounding detached -- but only sustain-length notes (>= ARTIC_THRESHOLD_S), so
+# crisp staccato runs keep their gaps and fast attack. Repeated pitches are left
+# alone (they retrigger). The overlap is small enough not to muddy the harmony.
+LEGATO_GAP_S = 0.08
+LEGATO_OVERLAP_S = 0.045
 
 
 class FluidSynthBackend:
@@ -410,8 +459,13 @@ class SfizzJackBackend:
     PipeWire's JACK graph; audio is wired to the current default output.
     """
     SFIZZ_BIN = os.path.expanduser("~/.local/bin/sfizz_jack")
-    # Hall reverb hosted in jalv (a JACK client), fed by all sfizz outputs. DRY_WET
-    # defaults to 0, so we set it; MID_RT60 is the decay (concert-hall ~2.3 s).
+    # Hall reverb. Preferred: jconvolver (a JACK convolution engine) folding a real
+    # concert-hall impulse response -- a true room, not an algorithm. Falls back to
+    # the Zita algorithmic reverb in jalv when jconvolver or the IR aren't present.
+    JCONV_BIN = "jconvolver"
+    IR_PATH = "/usr/share/gx_head/sounds/greathall.wav"  # stereo 48k hall IR (ships with gx_head)
+    WET_GAIN = 0.5  # convolution send level (dry is unity); tune to taste
+    # jalv fallback: DRY_WET defaults to 0, so we set it; MID_RT60 is the decay.
     REVERB_URI = "http://guitarix.sourceforge.net/plugins/gx_zita_rev1_stereo#_zita_rev1_stereo"
     REVERB_CONTROLS = {"DRY_WET_MIX": 0.32, "MID_RT60": 2.3, "LOW_RT60": 3.0, "HF_DAMPING": 7000.0}
 
@@ -439,16 +493,34 @@ class SfizzJackBackend:
                 ["pw-jack", self.SFIZZ_BIN, "--client_name", cn, "--num_voices", "48", sfz],
                 stdin=subprocess.PIPE, stdout=log, stderr=log))
 
-        # Hall reverb (jalv hosting the Zita LV2). Like sfizz_jack it quits on stdin
-        # EOF, so keep the pipe open; we also use it to `set` the dry/wet + decay.
+        self.client = jack.Client("Conductor")
+
+        # Hall reverb as a JACK client named "vporev". Convolution (jconvolver + a
+        # real IR) when both are present -- a genuine room; otherwise the Zita
+        # algorithm in jalv. Both quit on stdin EOF, so keep the pipe open (jalv also
+        # takes `set` commands on it for dry/wet + decay).
         self.reverb_proc = None
-        if reverb:
+        self.use_conv = bool(reverb and shutil.which(self.JCONV_BIN)
+                             and os.path.isfile(self.IR_PATH))
+        if self.use_conv:
+            # jconvolver is pure-wet: a 2-in/2-out true-stereo convolver reading the
+            # IR's two channels. Partition is auto-adjusted if it's not the JACK
+            # period; maxsize comfortably exceeds the IR length.
+            conf = "/tmp/vpo_jconv.conf"
+            with open(conf, "w") as f:
+                f.write(f"/convolver/new 2 2 {self.client.blocksize} 262144\n")
+                f.write(f"/impulse/read 1 1 {self.WET_GAIN} 0 0 0 1 {self.IR_PATH}\n")
+                f.write(f"/impulse/read 2 2 {self.WET_GAIN} 0 0 0 2 {self.IR_PATH}\n")
+            rlog = open("/tmp/sfizz_reverb.log", "w")
+            self.reverb_proc = subprocess.Popen(
+                ["pw-jack", self.JCONV_BIN, "-N", "vporev", conf],
+                stdin=subprocess.PIPE, stdout=rlog, stderr=rlog)
+        elif reverb:
             rlog = open("/tmp/sfizz_reverb.log", "w")
             self.reverb_proc = subprocess.Popen(
                 ["pw-jack", "jalv", "-n", "vporev", self.REVERB_URI],
                 stdin=subprocess.PIPE, stdout=rlog, stderr=rlog)
 
-        self.client = jack.Client("Conductor")
         self.ports = [self.client.midi_outports.register(f"out{i}") for i in range(len(self.instances))]
         self.queues = [[] for _ in self.instances]
         self.lock = threading.Lock()
@@ -470,7 +542,8 @@ class SfizzJackBackend:
         self._connect(jack)
         self.ch_to_section: dict[int, int | None] = {}
         self._sounding: dict[tuple[int, int], tuple[int, int, int]] = {}
-        self.soundfont = f"(sfizz: {len(self.instances)} JACK instances)"
+        rev = "convolution" if self.use_conv else ("zita" if self.reverb_proc else "dry")
+        self.soundfont = f"(sfizz: {len(self.instances)} JACK instances, {rev} reverb, seated)"
         self.driver = "sfizz-jack"
 
     def _connect(self, jack):
@@ -488,15 +561,23 @@ class SfizzJackBackend:
         # node name, so just take the first stereo pair.
         pb = sorted(p.name for p in
                     self.client.get_ports(is_audio=True, is_input=True, is_physical=True))[:2]
-        # sfizz audio goes to the reverb inputs if present, else straight to the sink.
+        # Reverb wiring. Detect the reverb's stereo in/out ports by name (jalv uses
+        # in/in1/out/out1, jconvolver uses in-1/in-2/out-1/out-2) so this is engine-
+        # agnostic. Convolution is pure wet, so sfizz also feeds the sink directly
+        # (dry) and the convolver output adds the wet tail; jalv mixes dry/wet itself.
         if self.reverb_proc is not None:
-            inst_dst = ["vporev:in", "vporev:in1"]
-            for outn, d in zip(("vporev:out", "vporev:out1"), pb):
+            rev_in = sorted(p.name for p in
+                            self.client.get_ports("vporev:", is_audio=True, is_input=True))[:2]
+            rev_out = sorted(p.name for p in
+                             self.client.get_ports("vporev:", is_audio=True, is_output=True))[:2]
+            for outn, d in zip(rev_out, pb):
                 try:
                     self.client.connect(outn, d)
                 except jack.JackError:
                     pass
-            self._set_reverb()
+            inst_dst = list(rev_in) + (list(pb) if self.use_conv else [])
+            if not self.use_conv:
+                self._set_reverb()
         else:
             inst_dst = pb
         for i, (cn, _) in enumerate(self.instances):
@@ -504,11 +585,27 @@ class SfizzJackBackend:
                 self.client.connect(self.ports[i], f"{cn}:input")
             except jack.JackError:
                 pass
-            for outn, d in zip((f"{cn}:output_1", f"{cn}:output_2"), inst_dst):
-                try:
-                    self.client.connect(outn, d)
-                except jack.JackError:
-                    pass
+            # output_1 -> all left destinations, output_2 -> all right destinations.
+            for outn, side in ((f"{cn}:output_1", inst_dst[0::2]), (f"{cn}:output_2", inst_dst[1::2])):
+                for d in side:
+                    try:
+                        self.client.connect(outn, d)
+                    except jack.JackError:
+                        pass
+        self._seat_and_tune()
+
+    def _seat_and_tune(self):
+        """Seat each section in the stereo field (CC10 pan) and apply its micro-detune
+        (pitch-bend), once. sfizz controllers are global per instance, so a single
+        message on channel 0 sets the whole section."""
+        with self.lock:
+            for i in range(len(self.instances)):
+                name = ORCHESTRA_SECTIONS[i // self.n_artic][0]
+                pan = SECTION_PAN.get(name, 64)
+                bend = max(0, min(16383, int(round(
+                    PITCHBEND_CENTER + SECTION_DETUNE_CENTS.get(name, 0) * PITCHBEND_PER_CENT))))
+                self.queues[i].append(bytes([0xB0, 10, pan]))
+                self.queues[i].append(bytes([0xE0, bend & 0x7F, (bend >> 7) & 0x7F]))
 
     def _set_reverb(self):
         try:
@@ -655,6 +752,28 @@ def pair_notes(events):
     return notes
 
 
+def apply_legato(notes):
+    """Lengthen sustain-length notes to overlap the next note in the same voice
+    when they're nearly contiguous, so lyrical lines connect instead of sounding
+    detached. Staccato-length notes and repeated pitches are left alone (the latter
+    would just retrigger). Input/output: [(onset_s, dur_s, chan, key, vel)]."""
+    by_ch: dict[int, list] = {}
+    for i, (onset, dur, ch, key, vel) in enumerate(notes):
+        by_ch.setdefault(ch, []).append(i)
+    dur_out = [n[1] for n in notes]
+    for idxs in by_ch.values():
+        idxs.sort(key=lambda i: notes[i][0])
+        for a, b in zip(idxs, idxs[1:]):
+            oa, da, _, ka, _ = notes[a]
+            ob = notes[b][0]
+            kb = notes[b][3]
+            gap = ob - (oa + da)
+            if 0.0 <= gap <= LEGATO_GAP_S and kb != ka and da >= ARTIC_THRESHOLD_S:
+                dur_out[a] = (ob - oa) + LEGATO_OVERLAP_S
+    return [(o, dur_out[i], ch, key, vel)
+            for i, (o, dur, ch, key, vel) in enumerate(notes)]
+
+
 def orchestra_loop(state: State, score_path: str, stop_event, backend: FluidSynthBackend,
                    instruments: dict[int, int] | None = None, debug: bool = False,
                    status: bool = True, dyn_cc: int = 11, scale_velocity: bool = True,
@@ -699,15 +818,20 @@ def orchestra_loop(state: State, score_path: str, stop_event, backend: FluidSynt
     # notes (onset/length/velocity) + drifts sections apart, re-rolled each cycle so
     # loops aren't identical; with humanize off the notes pass through unchanged.
     rng = random.Random()
-    notes = pair_notes(events)
+    # Connect lyrical lines (legato) once on the base notes, then jitter per cycle.
+    notes = apply_legato(pair_notes(events))
+    # Each channel's family drives its onset character (strings late & loose, winds
+    # tight); unrouted/GM channels fall back to the None profile.
+    ch_family = {ch: SECTION_FAMILY.get(assignment.get(ch)) for ch in used_channels}
 
     def build_events():
-        chan_off = ({ch: rng.gauss(0.0, HUMANIZE_ENSEMBLE_S) for ch in used_channels}
-                    if humanize else {})
+        chan_off = ({ch: rng.gauss(0.0, FAMILY_TIMING.get(ch_family.get(ch), FAMILY_TIMING[None])[2])
+                     for ch in used_channels} if humanize else {})
         evs = []
         for onset, dur, ch, key, vel in notes:
             if humanize:
-                o = max(0.0, onset + rng.gauss(0.0, HUMANIZE_TIMING_S) + chan_off.get(ch, 0.0))
+                lag, jit, _ = FAMILY_TIMING.get(ch_family.get(ch), FAMILY_TIMING[None])
+                o = max(0.0, onset + lag + rng.gauss(0.0, jit) + chan_off.get(ch, 0.0))
                 d = max(0.03, dur * (1.0 + rng.gauss(0.0, HUMANIZE_DUR)))
                 v = int(max(1, min(127, round(vel + rng.gauss(0.0, HUMANIZE_VEL)))))
             else:
