@@ -121,6 +121,8 @@ Wind is several textures stacked together. The synth builds that stack and lets 
 
 ## Under the hood
 
+The sound engine (everything in "How the wind is built", plus the organ, the reverb and the speaker protection) lives in its own repo, [wind-organ](https://github.com/pierreleripoll/wind-organ). This repo adds the theremin input, the presence gate, the mic, the DMX fans and the TUI. For local work on the sound, install it in editable mode: `uv pip install --python .venv/bin/python -e ../wind-organ`.
+
 Audio runs in a `sounddevice` callback at 48 kHz, 512-sample blocks (~10.7 ms latency). The pink noise is Paul Kellet's six-pole IIR. Bandpass filters are RBJ "constant-skirt" biquads, recomputed per block so knob changes apply within ~10 ms. Both LFOs are one-pole low-passed Gaussian random walks normalized to unit variance, then `tanh`-clipped.
 
 MIDI input is parsed inline from `/dev/ttyUSB0` at 31250 baud (running-status aware, sysex and real-time bytes ignored). No bridge software needed.

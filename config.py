@@ -1,15 +1,16 @@
 """Synth tuning constants and defaults.
 
 User-facing defaults live here. The TUI exposes most of these as live knobs;
-CLI flags override the booleans. DSP-internal coefficients (pink-noise filter
-poles etc.) live alongside their generator in `audio.py`.
+CLI flags override the booleans. The knob defaults below are the theremin's own
+tuning; the fixed DSP coefficients (pink-noise poles, storm shape, organ ranks,
+limiter) live in the wind-organ engine.
 """
+# The pitch range the wind maps onto (Hz) is the engine's, so the note mapping matches it.
+from wind_organ import FREQ_HI, FREQ_LO  # noqa: F401
 
 SR = 48000
 BLOCK = 512                  # ~10.7 ms per callback
 NOTE_LO, NOTE_HI = 36, 96
-FREQ_LO, FREQ_HI = 150.0, 5000.0
-RUMBLE_CUTOFF = 90.0
 SMOOTH_MS = 12.0  # one-pole tau on target freq/amp; 60 ms felt laggy in --fake mode
 
 # Auto-wind presence gate. The firmware STOPS sending MIDI when no hand is near the
@@ -193,16 +194,9 @@ MID_Q_MAX = 4.0
 # behavior (amp only changes loudness); 1 = dramatic breeze<->storm swing. The morph
 # amount is biased toward the loud end (amp^1.5) so soft play stays calm -- which
 # matches VOL_CURVE=3 and the DMX "storm" fan that only wakes after sustained loud play.
-# STORM is the single user dial (TUI knob); the STORM_* coefficients are the fixed
-# shape of the morph (like ORGAN_WIND_BRIGHT etc.).
+# STORM is the single user dial (TUI knob); the fixed shape of the morph (STORM_*)
+# lives in the wind-organ engine.
 STORM = 0.7                 # default depth: breeze->storm effect audible out of the box
-STORM_GUST_DEPTH = 1.5      # loud -> up to +150% gust depth (bigger gusts)
-STORM_GUST_TAU = 0.5        # loud -> gusts up to 50% faster (shorter correlation)
-STORM_HIGH = 2.0            # loud -> up to +200% high-band gain (top-end howl)
-STORM_DRIVE = 1.5           # loud -> up to +150% drive (saturation grit)
-STORM_MIDQ = 1.0            # loud -> up to +100% on the mid-Q ramp (whistlier)
-STORM_SOFT_DARK = 0.6       # very soft -> high band rolled down up to 60% (muffled breeze)
-STORM_SOFT_BODY = 0.25      # very soft -> up to +25% low-band body (rounded breeze)
 
 # Stereo decorrelation (the "stereo width" knob). The synth is built mono; this
 # widens it into an enveloping stereo field by driving the left and right channels
@@ -218,7 +212,7 @@ STEREO_WIDTH = 0.6
 # Reverb (stereo 16-line FDN on the output bus, after the drive saturation). Adds a
 # decaying tail with no latency on the dry signal -- the dry passes through
 # untouched. Built as a shared bus so a future sung-voice mic can run through the
-# same tail. mix=0 bypasses it entirely (no CPU spent). See reverb.py for the
+# same tail. mix=0 bypasses it entirely (no CPU spent). See wind_organ/reverb.py for the
 # algorithm (Hadamard feedback matrix, Jot decay, per-line damping, chorus-modulated
 # delays, plus pre-delay + early reflections for the church-volume cue).
 REVERB_MIX = 0.25          # wet/dry blend: 0 = dry only (off), 1 = fully wet
@@ -247,11 +241,8 @@ WIND_GAIN = 1.0
 #      can never hard-clip (clipping injects HF that cooks tweeters). It only engages
 #      on peaks above OUTPUT_CEILING; normal levels pass through unchanged. A final
 #      hard clip at OUTPUT_HARD_CEIL is an absolute backstop that should rarely fire.
+# The filter order and the limiter ceilings are fixed in the wind-organ engine.
 SUBSONIC_HP_HZ = 30.0      # subsonic rumble-filter cutoff (Hz)
-SUBSONIC_HP_ORDER = 4      # 24 dB/oct: reduces, not just flattens, excursion below cutoff
-OUTPUT_CEILING = 0.89      # limiter target peak (~ -1 dBFS)
-OUTPUT_HARD_CEIL = 0.99    # absolute hard-clip backstop (last resort)
-LIMITER_RELEASE_S = 0.1    # how fast the limiter gain recovers after a peak passes
 
 # Microphone input (opt-in via --mic): a sung-voice mic enters through the sound
 # card input. The voice is NOT run through the wind's tanh drive (that would distort

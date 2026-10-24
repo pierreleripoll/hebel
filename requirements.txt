@@ -4,6 +4,7 @@ sounddevice>=0.5
 numpy>=2.0
 scipy>=1.13
 pyserial>=3.5
+wind-organ @ git+https://github.com/pierreleripoll/wind-organ  # the wind + organ sound engine; for local dev: uv pip install -e ../wind-organ
 evdev>=1.7  # only used by --fake (touchpad input); requires the user to be in the 'input' group on Linux
 pyfluidsynth>=1.4  # only used by --orchestra (conduct mode); needs libfluidsynth + a GM .sf2 soundfont
 JACK-Client>=0.5   # only used by --orchestra --sfizz (highest-fidelity path); needs sfizz_jack + jalv (see CARLA_ORCHESTRA.md)
