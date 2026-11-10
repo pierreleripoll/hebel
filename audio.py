@@ -114,7 +114,7 @@ def make_audio_callback(state: State, with_input: bool = False):
         nonlocal presence, last_msg_count, blocks_since_msg, idle_secs, gate_env, mic_lp_zi
 
         with state.lock:
-            p = Params(**{n: getattr(state, n) for n in PARAM_NAMES},
+            p = Params(**{n: getattr(state, n) for n in PARAM_NAMES if hasattr(state, n)},
                        solo=frozenset(state.solo))
             tf, ta = state.target_freq, state.target_amp
             attack_s = state.attack_s
