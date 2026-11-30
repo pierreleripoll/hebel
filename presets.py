@@ -4,10 +4,15 @@ The TUI 'w' key writes the current knobs over PRESET_PATH; theremin_wind loads
 it at startup if present, so a tuning survives between sessions instead of being
 re-dialed every time. One file, overwritten in place — a single working patch,
 not a library of named presets.
+
+Besides the TUI knobs and toggles, the file holds every wind-organ Params field,
+also the ones with no TUI knob (organ_chord, reverb_ir, ...). So a wind-organ
+preset (wind-organ/presets/*.json) copied in here sounds the same on the theremin.
 """
 import json
 from pathlib import Path
 
+from audio import PARAM_NAMES
 from state import State
 from tui import KNOB_DEFS
 
@@ -23,6 +28,7 @@ def save_preset(state: State, path: Path = PRESET_PATH) -> None:
     with state.lock:
         data = {k.attr: getattr(state, k.attr) for k in KNOB_DEFS}
         data.update({a: getattr(state, a) for a in TOGGLE_ATTRS})
+        data.update({n: getattr(state, n) for n in PARAM_NAMES if n not in data})
     path.write_text(json.dumps(data, indent=2) + "\n")
 
 
@@ -41,4 +47,8 @@ def load_preset(state: State, path: Path = PRESET_PATH) -> bool:
         for a in TOGGLE_ATTRS:
             if a in data:
                 setattr(state, a, data[a])
+        # Every engine field, also the ones with no TUI knob (organ_chord, reverb_ir, ...).
+        for n in PARAM_NAMES:
+            if n in data:
+                setattr(state, n, data[n])
     return True
