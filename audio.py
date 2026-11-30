@@ -76,6 +76,14 @@ def make_audio_callback(state: State, with_input: bool = False):
     sound-card input (a sung-voice mic) and mixes it clean into the output, with
     its own reverb. with_input=False returns the output-only callback
     (sd.OutputStream)."""
+    # Each Params field needs a State attribute. Check it here, before the stream
+    # starts: an error inside the callback only aborts the stream, and the curses
+    # TUI hides the traceback, so you would just get silence.
+    missing = [n for n in PARAM_NAMES if not hasattr(state, n)]
+    if missing:
+        raise RuntimeError(f"State has no attribute for these wind-organ Params: "
+                           f"{', '.join(missing)}. Add them to state.py.")
+
     # The wind/organ voice, its reverb and the speaker protection. The sung voice
     # gets its OWN reverb instance, with an independent room/damping and wet level.
     synth = WindOrgan(SR)
@@ -114,7 +122,7 @@ def make_audio_callback(state: State, with_input: bool = False):
         nonlocal presence, last_msg_count, blocks_since_msg, idle_secs, gate_env, mic_lp_zi
 
         with state.lock:
-            p = Params(**{n: getattr(state, n) for n in PARAM_NAMES if hasattr(state, n)},
+            p = Params(**{n: getattr(state, n) for n in PARAM_NAMES},
                        solo=frozenset(state.solo))
             tf, ta = state.target_freq, state.target_amp
             attack_s = state.attack_s
