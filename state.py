@@ -102,6 +102,30 @@ class State:
         self.trem_depth = TREM_DEPTH      # gentle periodic tremulant amplitude
         self.trem_rate = TREM_RATE        # tremulant rate (Hz)
         self.trem_pitch = TREM_PITCH      # periodic pitch vibrato (fractional)
+        # Newer wind-organ knobs (see wind_organ/params.py for what each one does).
+        # The defaults are the Params defaults, so the sound stays the same.
+        self.gust_bright = 0.0
+        self.gust_sweep_s = 0.0
+        self.buffet_depth = 0.0
+        self.buffet_hz = 12.0
+        self.whistles = 0
+        self.whistle_level = 0.5
+        self.whistle_q = 30.0
+        self.whistle_track = 0.5
+        self.wind_chord = 0.0
+        self.wind_chord_q = 40.0
+        self.organ_gate = 1.0
+        self.organ_chord = ""
+        self.organ_fade_s = 1.0
+        self.organ_ranks = 1
+        self.organ_beat_hz = 0.3
+        self.organ_spread = 0.0
+        self.organ_harm7 = 0.0
+        self.organ_tone_hz = 0.0
+        self.organ_follow = 1.0
+        self.organ_organic = 0.0
+        self.organ_cavity = 0.0
+        self.reverb_ir = ""
         # spatial mode: pitch antenna keeps its normal pitch role; volume antenna (CC)
         # drives stereo pan position. Amplitude stays at the note-on velocity level.
         self.spatial_mode = False
